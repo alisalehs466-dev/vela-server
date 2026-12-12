@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Follow a Vela trip</title>
+  <link rel="icon" href="/logo-mark.svg">
+  <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body { background: var(--bg); }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 16px; }
+    #map { height: 52vh; border-radius: 14px; }
+    .status { font-size: 22px; font-weight: 700; margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand" style="color:var(--ink);padding:8px 0 14px"><img src="/logo-mark.svg" alt=""><span>Vela</span></div>
+    <div id="map" class="map"></div>
+    <div class="card section" id="info"><p class="muted">Loading trip…</p></div>
+  </div>
+  <script src="/vendor/leaflet.js"></script>
+  <script src="/track.js"></script>
+</body>
+</html>

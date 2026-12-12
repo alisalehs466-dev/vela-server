@@ -1,0 +1,14 @@
+{
+  "name": "vela-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vela ride-hailing backend: rider app API, driver app API, Super Admin dashboard",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node test/platform.test.js",
+    "mfa-code": "node scripts/mfa-code.js",
+    "reset": "rm -rf data STAFF-LOGINS.txt && node src/server.js"
+  },
+  "engines": { "node": ">=20" }
+}

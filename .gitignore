@@ -1,0 +1,5 @@
+data/
+STAFF-LOGINS.txt
+*.log
+node_modules/
+.env

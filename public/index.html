@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vela Admin</title>
+  <link rel="icon" href="/logo-mark.svg">
+  <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="login" class="login hidden"></div>
+  <div id="shell" class="shell hidden">
+    <aside class="sidebar">
+      <div class="brand"><img src="/logo-mark.svg" alt=""><span>Vela</span><em>Admin</em></div>
+      <nav id="nav"></nav>
+      <div class="me" id="me"></div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <h1 id="title"></h1>
+        <div class="topbar-right"><span id="live-dot" class="live-dot" title="Live updates"></span><span id="clock"></span></div>
+      </header>
+      <section id="main" class="content"></section>
+    </main>
+    <div id="drawer-scrim" class="scrim hidden" data-act="closeDrawer"></div>
+    <aside id="drawer" class="drawer hidden"></aside>
+  </div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="/vendor/leaflet.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
