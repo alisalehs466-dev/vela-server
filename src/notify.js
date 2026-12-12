@@ -53,8 +53,11 @@ function waitFor(channel, since, ms) {
 
 // ---- APNs ---------------------------------------------------------------
 
-const apnsConfig = process.env.APNS_KEY_FILE && process.env.APNS_KEY_ID && process.env.APNS_TEAM_ID
-  ? { keyFile: process.env.APNS_KEY_FILE, keyId: process.env.APNS_KEY_ID, teamId: process.env.APNS_TEAM_ID }
+// The .p8 key comes from a file (APNS_KEY_FILE) or, on hosts without files, straight from
+// the APNS_KEY setting (the file's text; "\n" escapes are accepted).
+const apnsKeyText = process.env.APNS_KEY ? process.env.APNS_KEY.replace(/\\n/g, '\n') : null;
+const apnsConfig = (process.env.APNS_KEY_FILE || apnsKeyText) && process.env.APNS_KEY_ID && process.env.APNS_TEAM_ID
+  ? { keyFile: process.env.APNS_KEY_FILE, keyText: apnsKeyText, keyId: process.env.APNS_KEY_ID, teamId: process.env.APNS_TEAM_ID }
   : null;
 let apnsJwt = null;
 
@@ -62,7 +65,7 @@ function apnsToken() {
   if (apnsJwt && Date.now() - apnsJwt.at < 40 * 60_000) return apnsJwt.token;
   const header = Buffer.from(JSON.stringify({ alg: 'ES256', kid: apnsConfig.keyId })).toString('base64url');
   const claims = Buffer.from(JSON.stringify({ iss: apnsConfig.teamId, iat: Math.floor(Date.now() / 1000) })).toString('base64url');
-  const key = fs.readFileSync(apnsConfig.keyFile, 'utf8');
+  const key = apnsConfig.keyText || fs.readFileSync(apnsConfig.keyFile, 'utf8');
   const sig = crypto.sign('sha256', Buffer.from(`${header}.${claims}`), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url');
   apnsJwt = { token: `${header}.${claims}.${sig}`, at: Date.now() };
   return apnsJwt.token;
@@ -82,10 +85,16 @@ function sendPush(device, { title, body, rideId, kind }) {
       'apns-push-type': 'alert',
     });
     req.setEncoding('utf8');
+    let status = 0;
+    let reply = '';
     req.on('response', (headers) => {
+      status = headers[':status'];
       // 410 = the app was uninstalled; forget the token.
-      if (headers[':status'] === 410) db.remove('devices', (d) => d.token === device.token);
+      if (status === 410) db.remove('devices', (d) => d.token === device.token);
     });
+    // Apple explains rejections in the body (e.g. BadDeviceToken, InvalidProviderToken).
+    req.on('data', (chunk) => { reply += chunk; });
+    req.on('end', () => { if (status && status !== 200) console.error('APNs', status, device.bundleId, reply); });
     req.on('end', () => client.close());
     req.on('error', () => client.close());
     // Same tones as the apps: a ring for ride requests, a chime for everything else.
