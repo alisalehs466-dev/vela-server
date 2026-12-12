@@ -228,7 +228,7 @@ function dispatch(ride) {
   const d = next.driver;
   const pickupEtaS = geo.estimateDriveSeconds(d.location, ride.pickup);
   const option = optionOf(ride);
-  const est = pricing.splitEarnings(option, ride.fare.totalCents, ride.fare.bookingFeeCents);
+  const est = pricing.splitEarnings(option, ride.fare.totalCents, ride.fare.bookingFeeCents, pricing.stepFor(areaOf(ride)));
   ride.offers.push({
     driverId: d.userId, status: 'pending', sentAt: db.now(),
     expiresAt: new Date(Date.now() + OFFER_TIMEOUT_S * 1000).toISOString(),
@@ -342,7 +342,7 @@ function completeTrip(rideId, by = 'driver', driverUserId = null) {
   ride.finalFare = fare;
   ride.completedAt = db.now();
   ride.durationS = Math.round((ms(ride.completedAt) - ms(ride.startedAt)) / 1000);
-  ride.earnings = pricing.splitEarnings(option, fare.totalCents, ride.fare.bookingFeeCents);
+  ride.earnings = pricing.splitEarnings(option, fare.totalCents, ride.fare.bookingFeeCents, pricing.stepFor(areaOf(ride)));
   ride.earnings.payoutId = null;
   const d = driverRec(ride.driverId);
   if (d) d.tripCount = (d.tripCount || 0) + 1;
@@ -603,7 +603,7 @@ function intervene(rideId, action, { driverId, reason, waiveFee } = {}) {
       const pending = ride.offers.find((o) => o.status === 'pending');
       if (pending) { pending.status = 'withdrawn'; bump(pending.driverId); }
       const pickupEtaS = d.location ? geo.estimateDriveSeconds(d.location, ride.pickup) : null;
-      const est = pricing.splitEarnings(optionOf(ride), ride.fare.totalCents, ride.fare.bookingFeeCents);
+      const est = pricing.splitEarnings(optionOf(ride), ride.fare.totalCents, ride.fare.bookingFeeCents, pricing.stepFor(areaOf(ride)));
       ride.offers.push({ driverId: d.userId, status: 'pending', sentAt: db.now(), byStaff: true,
         expiresAt: new Date(Date.now() + OFFER_TIMEOUT_S * 2 * 1000).toISOString(),
         pickupDistanceM: d.location ? Math.round(geo.haversine(d.location, ride.pickup) * geo.ROAD_FACTOR) : null,

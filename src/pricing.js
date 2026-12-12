@@ -23,17 +23,33 @@ function priceFor(option, area) {
 /** Distance unit shown to people in an area. */
 const unitsFor = (area) => (area && area.units === 'mi' ? 'mi' : 'km');
 
+/**
+ * Smallest step prices move in, in hundredths: whole francs for currencies without coins
+ * (DJF), or whatever the area sets (`roundToCents`, e.g. 100 = whole birr, 25 = quarters).
+ */
+function stepFor(area) {
+  if (area && area.roundToCents) return area.roundToCents;
+  try {
+    const digits = new Intl.NumberFormat('en-US', { style: 'currency', currency: (area && area.currency) || 'USD' }).resolvedOptions().maximumFractionDigits;
+    return digits === 0 ? 100 : 1;
+  } catch {
+    return 1;
+  }
+}
+
 function fareFor(option, area, distanceM, durationS) {
   const p = priceFor(option, area);
+  const step = stepFor(area);
+  const round = (n) => Math.round(n / step) * step;
   const km = distanceM / 1000;
   const min = durationS / 60;
   const base = p.baseFareCents;
-  const distance = Math.round(p.perKmCents * km);
-  const time = Math.round(p.perMinCents * min);
+  const distance = round(p.perKmCents * km);
+  const time = round(p.perMinCents * min);
   const subtotal = base + distance + time;
   const minimumTopUp = Math.max(0, p.minimumFareCents - subtotal);
   const surge = area ? Number(area.surgeMultiplier || 1) : 1;
-  const surgeAmount = Math.round((subtotal + minimumTopUp) * (surge - 1));
+  const surgeAmount = round((subtotal + minimumTopUp) * (surge - 1));
   const bookingFee = p.bookingFeeCents;
   const total = subtotal + minimumTopUp + surgeAmount + bookingFee;
   // Prices are always set per km; areas using miles just show the distance in miles.
@@ -50,9 +66,9 @@ function fareFor(option, area, distanceM, durationS) {
 }
 
 /** Driver share: everything except the booking fee, minus the platform commission. */
-function splitEarnings(option, fareCents, bookingFeeCents) {
+function splitEarnings(option, fareCents, bookingFeeCents, step = 1) {
   const shareable = Math.max(0, fareCents - bookingFeeCents);
-  const driverCents = Math.round(shareable * (1 - option.commissionPct / 100));
+  const driverCents = Math.round((shareable * (1 - option.commissionPct / 100)) / step) * step;
   return { driverCents, platformCents: fareCents - driverCents };
 }
 
@@ -103,4 +119,4 @@ function finalFare(ride, option, area) {
   return { totalCents: ride.fare.totalCents, lines: ride.fare.lines, repriced: false };
 }
 
-module.exports = { fareFor, priceFor, unitsFor, splitEarnings, optionsFor, createQuote, finalFare, QUOTE_TTL_S };
+module.exports = { fareFor, priceFor, unitsFor, stepFor, splitEarnings, optionsFor, createQuote, finalFare, QUOTE_TTL_S };
