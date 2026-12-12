@@ -18,6 +18,16 @@ if (process.env.NODE_ENV === 'production' && !db.data.meta.seeded) {
 }
 const { seed } = require('./seed');
 const created = seed();
+// The host's settings are the source of truth for the super admin's MFA key, so it can be
+// recovered or rotated there without shell access to the server's disk.
+if (process.env.VELA_ADMIN_TOTP_SECRET) {
+  const admin = db.byId('users', 'usr_admin');
+  if (admin && admin.mfaSecret !== process.env.VELA_ADMIN_TOTP_SECRET) {
+    admin.mfaSecret = process.env.VELA_ADMIN_TOTP_SECRET;
+    admin.mfaEnabled = true;
+    db.saveNow();
+  }
+}
 
 const H = require('./http');
 const rides = require('./rides');
