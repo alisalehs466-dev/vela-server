@@ -4,6 +4,7 @@
 
 const db = require('./db');
 const rides = require('./rides');
+const pricing = require('./pricing');
 
 const photoUrl = (u) => (u && u.photoKey ? `/photos/${u.photoKey}.jpg` : null);
 
@@ -47,6 +48,7 @@ function base(ride) {
     note: ride.note,
     option: option ? { id: option.id, name: option.name, seats: option.seats, icon: option.icon } : null,
     currency: ride.currency,
+    units: pricing.unitsFor(db.byId('serviceAreas', ride.areaId)),
     fareCents: ride.fare.totalCents,
     fareLines: ride.fare.lines,
     finalFareCents: ride.finalFare ? ride.finalFare.totalCents : null,

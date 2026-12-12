@@ -16,8 +16,9 @@ if (process.env.NODE_ENV === 'production' && !db.data.meta.seeded) {
     process.exit(1);
   }
 }
-const { seed } = require('./seed');
+const { seed, addCountryAreas } = require('./seed');
 const created = seed();
+addCountryAreas();
 // The host's settings are the source of truth for the super admin's MFA key, so it can be
 // recovered or rotated there without shell access to the server's disk.
 if (process.env.VELA_ADMIN_TOTP_SECRET) {

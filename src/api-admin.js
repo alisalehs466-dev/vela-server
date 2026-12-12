@@ -260,7 +260,7 @@ function attention() {
     if (r.status === 'searching' && Date.now() - Date.parse(r.searchStartedAt) > 60_000) items.push({ kind: 'slow_match', rideId: r.id, text: `Still searching after ${Math.round((Date.now() - Date.parse(r.searchStartedAt)) / 60000)} min`, at: r.searchStartedAt });
     if (r.flags.includes('gps_lost') && rides.ACTIVE.includes(r.status)) items.push({ kind: 'gps_lost', rideId: r.id, text: 'Driver GPS signal lost', at: r.updatedAt });
     if (r.flags.includes('driver_unreachable') && rides.ACTIVE.includes(r.status)) items.push({ kind: 'driver_unreachable', rideId: r.id, text: 'Driver app not connecting', at: r.updatedAt });
-    if (r.flags.includes('payment_failed')) items.push({ kind: 'payment_failed', rideId: r.id, text: `Payment failed: ${rides.fmt(r.payment.dueCents)}`, at: r.updatedAt });
+    if (r.flags.includes('payment_failed')) items.push({ kind: 'payment_failed', rideId: r.id, text: `Payment failed: ${rides.fmt(r.payment.dueCents, r.currency)}`, at: r.updatedAt });
     if (r.pinAttempts >= 5 && r.status === 'arrived') items.push({ kind: 'pin_locked', rideId: r.id, text: 'Pickup PIN locked', at: r.updatedAt });
   }
   for (const c of db.data.supportCases) {
@@ -366,13 +366,13 @@ route('POST', '/api/admin/rides/:id/refund', async (ctx) => {
   const captured = db.find('transactions', (t) => t.id === r.payment.captureId && t.status === 'succeeded');
   if (!captured) throw new HttpError(409, 'Nothing has been charged for this ride.');
   const refundable = captured.amountCents - (r.refundedCents || 0);
-  if (amount <= 0 || amount > refundable) throw new HttpError(422, `You can refund up to ${rides.fmt(refundable)}.`);
+  if (amount <= 0 || amount > refundable) throw new HttpError(422, `You can refund up to ${rides.fmt(refundable, r.currency)}.`);
   const n = db.filter('transactions', (t) => t.rideId === r.id && t.type === 'refund').length;
   const tx = payments.refund({ captureTx: captured, amountCents: amount, reason, adminId: user.id, key: ctx.req.headers['idempotency-key'] ? `refund:${r.id}:${ctx.req.headers['idempotency-key']}` : `refund:${r.id}:${n + 1}` });
   if (tx.status === 'succeeded') r.refundedCents = (r.refundedCents || 0) + amount;
   db.save();
   bump(r.riderId, STAFF);
-  notify(r.riderId, { title: 'Refund issued', body: `${rides.fmt(amount)} is on its way back to ${captured.methodLabel}. It can take 5–10 business days to appear.`, rideId: r.id, kind: 'payment' });
+  notify(r.riderId, { title: 'Refund issued', body: `${rides.fmt(amount, r.currency)} is on its way back to ${captured.methodLabel}. It can take 5–10 business days to appear.`, rideId: r.id, kind: 'payment' });
   audit(ctx, 'payment.refund', 'ride', r.id, { amountCents: amount, reason, transactionId: tx.id });
   return { ride: rideDetail(r) };
 });

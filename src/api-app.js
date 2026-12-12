@@ -261,7 +261,7 @@ route('POST', '/api/quotes', async ({ user, body }) => {
   const q = result.quote;
   return {
     quote: {
-      id: q.id, expiresAt: q.expiresAt, currency: q.currency, pickup: q.pickup, dropoff: q.dropoff,
+      id: q.id, expiresAt: q.expiresAt, currency: q.currency, units: pricing.unitsFor(db.byId('serviceAreas', q.areaId)), pickup: q.pickup, dropoff: q.dropoff,
       distanceM: q.distanceM, durationS: q.durationS, path: q.path, routeSource: q.routeSource, options: q.options,
     },
   };
@@ -689,7 +689,8 @@ route('GET', '/api/driver/earnings', async ({ user }) => {
     days.push({ date: day.toISOString().slice(0, 10), cents: list.reduce((s, r) => s + r.earnings.driverCents, 0), trips: list.length });
   }
   return {
-    currency: 'USD',
+    // Earnings are shown in the currency of the driver's latest trip.
+    currency: (mine[mine.length - 1] || {}).currency || 'USD',
     weekCents: week.reduce((s, r) => s + r.earnings.driverCents, 0),
     weekTrips: week.filter((r) => r.status === 'completed').length,
     // Negative when cash collected exceeds earnings (the driver owes Vela its share).

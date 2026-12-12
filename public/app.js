@@ -3,7 +3,11 @@
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = (c) => (c == null ? '—' : `$${(c / 100).toFixed(2)}`);
+// Amounts are hundredths of the currency unit; each ride and payment carries its own currency.
+const money = (c, cur = 'USD') => {
+  if (c == null) return '—';
+  try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).format(c / 100); } catch { return `${cur} ${(c / 100).toFixed(2)}`; }
+};
 const km = (m) => (m == null ? '—' : `${(m / 1000).toFixed(1)} km`);
 const mins = (s) => (s == null ? '—' : `${Math.max(1, Math.round(s / 60))} min`);
 const when = (iso) => (iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—');
@@ -362,7 +366,7 @@ async function renderLive(el) {
       <div class="card section"><h2>Needs attention</h2><div id="live-attn"></div></div></div>
     </div>`;
   state.map = L.map('map', { zoomControl: true }).setView([37.7749, -122.4194], 12);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(state.map);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(state.map);
   state.layers = L.layerGroup().addTo(state.map);
   state.fitted = false;
   await updateLive();
@@ -413,7 +417,7 @@ async function renderRides(el) {
       { label: 'Route', html: (r) => `${place(r.pickup)}<div class="muted small">→ ${place(r.dropoff)}</div>` },
       { label: 'Option', html: (r) => esc(r.option) },
       { label: 'Status', html: (r) => `${rideChip(r)} ${flagChips(r.flags)}` },
-      { label: 'Fare', num: true, html: (r) => `${money(r.fareCents)}${r.refundedCents ? `<div class="small muted">−${money(r.refundedCents)} refunded</div>` : ''}` },
+      { label: 'Fare', num: true, html: (r) => `${money(r.fareCents, r.currency)}${r.refundedCents ? `<div class="small muted">−${money(r.refundedCents, r.currency)} refunded</div>` : ''}` },
       { label: 'Payment', html: (r) => statusChip(r.paymentStatus) },
     ], rides, { onRow: (r) => `data-act="openRide" data-id="${esc(r.id)}"`, empty: 'No rides match.' });
 }
@@ -462,9 +466,9 @@ async function renderDrawer() {
 
 function receiptHtml(rc) {
   return `<div class="receipt"><div class="line"><b>${esc(rc.receiptNumber)}</b><span class="muted">${when(rc.date)}</span></div>
-    ${rc.lines.map((l) => `<div class="line"><span>${esc(l.label)}</span><span>${money(l.cents)}</span></div>`).join('')}
-    <div class="line total"><span>Total</span><span>${money(rc.totalCents)}</span></div>
-    ${rc.refundedCents ? `<div class="line"><span>Refunded</span><span>−${money(rc.refundedCents)}</span></div>` : ''}
+    ${rc.lines.map((l) => `<div class="line"><span>${esc(l.label)}</span><span>${money(l.cents, rc.currency)}</span></div>`).join('')}
+    <div class="line total"><span>Total</span><span>${money(rc.totalCents, rc.currency)}</span></div>
+    ${rc.refundedCents ? `<div class="line"><span>Refunded</span><span>−${money(rc.refundedCents, rc.currency)}</span></div>` : ''}
     <div class="line muted small"><span>${esc(rc.paymentMethod || '')}</span><span>${esc(rc.paymentStatus)}</span></div></div>`;
 }
 
@@ -491,7 +495,7 @@ DRAWERS.ride = async (id) => {
     title: `Ride …${esc(r.id.slice(-8))} ${rideChip(r)}`,
     html: `
       ${r.flags.length ? `<div class="notice warn">${flagChips(r.flags)} ${r.flags.includes('gps_lost') ? 'The driver’s phone has stopped sending GPS. Riders see the last known position.' : ''} ${r.flags.includes('driver_unreachable') ? 'The driver app hasn’t connected recently. Consider reassigning.' : ''}</div>` : ''}
-      ${r.payment.status === 'failed' ? `<div class="notice bad">Payment failed: ${esc(r.payment.failureReason)} — ${money(r.payment.dueCents)} owed by the rider.</div>` : ''}
+      ${r.payment.status === 'failed' ? `<div class="notice bad">Payment failed: ${esc(r.payment.failureReason)} — ${money(r.payment.dueCents, r.currency)} owed by the rider.</div>` : ''}
       ${acts.length ? `<div class="actions">${acts.join('')}</div>` : ''}
       <div class="grid two section">${people(r.rider, 'Rider', 'openRider')}${people(r.driver, r.vehicle ? `${r.vehicle.color} ${r.vehicle.make} ${r.vehicle.model} · ${r.vehicle.plate}` : 'Driver', 'openDriver')}</div>
       <h3>Trip</h3>
@@ -500,11 +504,11 @@ DRAWERS.ride = async (id) => {
         <dt>Drop-off</dt><dd>${place(r.dropoff)}<div class="muted small">${esc(r.dropoff.address)}</div></dd>
         <dt>Option</dt><dd>${esc(r.option)}</dd>
         <dt>Route</dt><dd>${km(r.route.distanceM)} · ${mins(r.route.durationS)} quoted (${esc(r.route.source)})${r.trackedDistanceM ? ` · ${km(r.trackedDistanceM)} driven` : ''}</dd>
-        <dt>Quoted fare</dt><dd>${money(r.quotedFareCents)}</dd>
-        ${r.finalFare ? `<dt>Final fare</dt><dd>${money(r.finalFare.totalCents)}${r.finalFare.repriced ? ' (re-priced: route much longer than quoted)' : ''}</dd>` : ''}
-        ${r.earnings ? `<dt>Driver earns</dt><dd>${money(r.earnings.driverCents)} · platform ${money(r.earnings.platformCents)}</dd>` : ''}
+        <dt>Quoted fare</dt><dd>${money(r.quotedFareCents, r.currency)}</dd>
+        ${r.finalFare ? `<dt>Final fare</dt><dd>${money(r.finalFare.totalCents, r.currency)}${r.finalFare.repriced ? ' (re-priced: route much longer than quoted)' : ''}</dd>` : ''}
+        ${r.earnings ? `<dt>Driver earns</dt><dd>${money(r.earnings.driverCents, r.currency)} · platform ${money(r.earnings.platformCents, r.currency)}</dd>` : ''}
         <dt>Pickup PIN</dt><dd>${r.pinVerifiedAt ? `Verified ${when(r.pinVerifiedAt)}` : `Not verified${r.pinAttempts ? ` · ${r.pinAttempts} wrong attempts` : ''}`}</dd>
-        ${r.cancel ? `<dt>Canceled</dt><dd>By ${esc(r.cancel.by)}${r.cancel.reason ? ` — ${esc(r.cancel.reason)}` : ''} · fee ${money(r.cancel.feeCents)}</dd>` : ''}
+        ${r.cancel ? `<dt>Canceled</dt><dd>By ${esc(r.cancel.by)}${r.cancel.reason ? ` — ${esc(r.cancel.reason)}` : ''} · fee ${money(r.cancel.feeCents, r.currency)}</dd>` : ''}
         ${r.note ? `<dt>Rider note</dt><dd>${esc(r.note)}</dd>` : ''}
         <dt>Ratings</dt><dd>${r.ratings.byRider ? `Rider gave ${'★'.repeat(r.ratings.byRider.stars)}${r.ratings.byRider.comment ? ` “${esc(r.ratings.byRider.comment)}”` : ''}` : 'Rider: —'}<br>${r.ratings.byDriver ? `Driver gave ${'★'.repeat(r.ratings.byDriver.stars)}` : 'Driver: —'}</dd>
         <dt>Share link</dt><dd><a href="${esc(r.shareUrl)}" target="_blank" rel="noopener">Open live trip page</a></dd>
@@ -523,7 +527,7 @@ DRAWERS.ride = async (id) => {
         { label: 'Type', html: (t) => esc(t.type) },
         { label: 'Card', html: (t) => esc(t.method || '—') },
         { label: 'Status', html: (t) => `${statusChip(t.status)}${t.failureReason ? `<div class="small muted">${esc(t.failureReason)}</div>` : ''}` },
-        { label: 'Amount', num: true, html: (t) => money(t.amountCents) },
+        { label: 'Amount', num: true, html: (t) => money(t.amountCents, t.currency) },
       ], r.transactions, { empty: 'No payment activity.' })}
       ${canRefund ? `<form data-form="refund" data-id="${r.id}" class="card section"><b>Issue a refund</b>
         <div class="form-row"><label>Amount ($)<input name="amount" type="number" step="0.01" min="0.01" required></label><label>Reason<input name="reason" required placeholder="Shown in the audit log"></label></div>
@@ -596,7 +600,7 @@ DRAWERS.rider = async (id) => {
         { label: 'When', html: (r) => when(r.createdAt) },
         { label: 'Route', html: (r) => `${place(r.pickup)} → ${place(r.dropoff)}` },
         { label: 'Status', html: (r) => rideChip(r) },
-        { label: 'Fare', num: true, html: (r) => money(r.fareCents) },
+        { label: 'Fare', num: true, html: (r) => money(r.fareCents, r.currency) },
       ], u.rides, { onRow: (r) => `data-act="openRide" data-id="${r.id}"`, empty: 'No rides yet.' })}
       ${u.supportCases.length ? `<h3>Support</h3>${u.supportCases.map((c) => `<div class="ride-item" data-act="openCase" data-id="${c.id}">${esc(c.subject)} ${statusChip(c.status)}</div>`).join('')}` : ''}`,
   };
@@ -814,7 +818,7 @@ async function renderAreas(el) {
       { label: 'Status', html: (a) => (a.active ? statusChip('active') : statusChip('deactivated')) },
     ], areas, { onRow: (a) => `data-act="openArea" data-id="${esc(a.id)}"` })}</div><div id="area-map" class="map short"></div></div>`;
   const map = L.map('area-map').setView([37.7749, -122.4194], 9);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(map);
   const b = [];
   for (const a of areas) {
     const c = L.circle([a.center.lat, a.center.lng], { radius: a.radiusKm * 1000, color: a.active ? '#2a78d6' : '#999', weight: 2, fillOpacity: 0.06 }).bindTooltip(a.name).addTo(map);
@@ -927,7 +931,7 @@ async function renderPayments(el) {
       { label: 'Card', html: (t) => esc(t.method || '—') },
       { label: 'Ride', html: (t) => (t.rideId ? `<a href="#" data-act="openRide" data-id="${esc(t.rideId)}" class="mono">…${esc(t.rideId.slice(-8))}</a>` : '—') },
       { label: 'Status', html: (t) => `${statusChip(t.status)}${t.failureReason ? `<div class="small muted">${esc(t.failureReason)}</div>` : ''}${t.reason ? `<div class="small muted">${esc(t.reason)}</div>` : ''}` },
-      { label: 'Amount', num: true, html: (t) => `${t.type === 'refund' ? '−' : ''}${money(t.amountCents)}` },
+      { label: 'Amount', num: true, html: (t) => `${t.type === 'refund' ? '−' : ''}${money(t.amountCents, t.currency)}` },
       { label: 'Reference', html: (t) => `<span class="mono small">${esc(t.gatewayRef)}</span>` },
     ], transactions, { empty: 'No transactions yet.' });
 }

@@ -10,20 +10,34 @@ const geo = require('./geo');
 
 const QUOTE_TTL_S = Number(process.env.QUOTE_TTL_S || 600);
 
+/**
+ * An option's prices in an area. Areas in other countries carry their own price
+ * list (`area.fares[optionId]`) in the local currency; otherwise the option's defaults apply.
+ * Amounts are always in hundredths of the currency unit, even for currencies without
+ * coins such as DJF, so 300 DJF is stored as 30000.
+ */
+function priceFor(option, area) {
+  return { ...option, ...(area && area.fares && area.fares[option.id]) };
+}
+
+/** Distance unit shown to people in an area. */
+const unitsFor = (area) => (area && area.units === 'mi' ? 'mi' : 'km');
+
 function fareFor(option, area, distanceM, durationS) {
+  const p = priceFor(option, area);
   const km = distanceM / 1000;
   const min = durationS / 60;
-  const base = option.baseFareCents;
-  const distance = Math.round(option.perKmCents * km);
-  const time = Math.round(option.perMinCents * min);
+  const base = p.baseFareCents;
+  const distance = Math.round(p.perKmCents * km);
+  const time = Math.round(p.perMinCents * min);
   const subtotal = base + distance + time;
-  const minimumTopUp = Math.max(0, option.minimumFareCents - subtotal);
+  const minimumTopUp = Math.max(0, p.minimumFareCents - subtotal);
   const surge = area ? Number(area.surgeMultiplier || 1) : 1;
   const surgeAmount = Math.round((subtotal + minimumTopUp) * (surge - 1));
-  const bookingFee = option.bookingFeeCents;
+  const bookingFee = p.bookingFeeCents;
   const total = subtotal + minimumTopUp + surgeAmount + bookingFee;
-  // US areas show miles; prices are still set per km in the dashboard.
-  const distLabel = area && area.currency === 'USD' ? `${(km / 1.609344).toFixed(1)} mi` : `${km.toFixed(1)} km`;
+  // Prices are always set per km; areas using miles just show the distance in miles.
+  const distLabel = unitsFor(area) === 'mi' ? `${(km / 1.609344).toFixed(1)} mi` : `${km.toFixed(1)} km`;
   const lines = [
     { label: 'Base fare', cents: base },
     { label: `Distance (${distLabel})`, cents: distance },
@@ -89,4 +103,4 @@ function finalFare(ride, option, area) {
   return { totalCents: ride.fare.totalCents, lines: ride.fare.lines, repriced: false };
 }
 
-module.exports = { fareFor, splitEarnings, optionsFor, createQuote, finalFare, QUOTE_TTL_S };
+module.exports = { fareFor, priceFor, unitsFor, splitEarnings, optionsFor, createQuote, finalFare, QUOTE_TTL_S };

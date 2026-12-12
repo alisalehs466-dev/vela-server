@@ -38,8 +38,11 @@ function validPoint(p) {
     && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180;
 }
 
+/** The most specific active area covering a point: a city or country wins over a wider fallback area. */
 function areaFor(point) {
-  return db.data.serviceAreas.find((a) => a.active && haversine(point, a.center) <= a.radiusKm * 1000) || null;
+  return db.data.serviceAreas
+    .filter((a) => a.active && haversine(point, a.center) <= a.radiusKm * 1000)
+    .sort((a, b) => a.radiusKm - b.radiusKm)[0] || null;
 }
 
 // Google encoded polyline → [[lat, lng], ...]

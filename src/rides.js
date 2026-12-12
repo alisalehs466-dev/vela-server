@@ -133,7 +133,10 @@ function requestRide(user, { quoteId, optionId, paymentMethodId, note, clientKey
   }
   if (activeRideForRider(user.id)) throw new RideError('You already have a ride in progress.');
   const due = outstandingBalance(user.id);
-  if (due > 0) throw new RideError(`Please pay your outstanding balance of $${(due / 100).toFixed(2)} first.`, 402);
+  if (due > 0) {
+    const owed = db.find('rides', (r) => r.riderId === user.id && r.payment && r.payment.status === 'failed');
+    throw new RideError(`Please pay your outstanding balance of ${fmt(due, owed && owed.currency)} first.`, 402);
+  }
 
   const quote = db.byId('quotes', quoteId);
   if (!quote || (quote.userId && quote.userId !== user.id)) throw new RideError('That price is no longer available. Please try again.', 404);
@@ -232,7 +235,7 @@ function dispatch(ride) {
     pickupDistanceM: Math.round(next.dist * geo.ROAD_FACTOR), pickupEtaS, estEarningsCents: est.driverCents,
   });
   touch(ride);
-  notify(d.userId, { title: 'New ride request', body: `${Math.max(1, Math.round(pickupEtaS / 60))} min away · ${fmt(est.driverCents)} estimated`, rideId: ride.id, kind: 'offer' });
+  notify(d.userId, { title: 'New ride request', body: `${Math.max(1, Math.round(pickupEtaS / 60))} min away · ${fmt(est.driverCents, ride.currency)} estimated`, rideId: ride.id, kind: 'offer' });
 }
 
 function endSearch(ride) {
@@ -348,7 +351,7 @@ function completeTrip(rideId, by = 'driver', driverUserId = null) {
   touch(ride, 'completed', by);
   notify(ride.riderId, ride.payment.status === 'failed'
     ? { title: 'Payment failed', body: `We couldn’t charge ${ride.payment.methodLabel} for your ride. Please update your payment method.`, rideId: ride.id, kind: 'payment' }
-    : { title: 'Thanks for riding with Vela', body: `You paid ${fmt(fare.totalCents)}. Rate your driver and view the receipt.`, rideId: ride.id, kind: 'ride' });
+    : { title: 'Thanks for riding with Vela', body: `You paid ${fmt(fare.totalCents, ride.currency)}. Rate your driver and view the receipt.`, rideId: ride.id, kind: 'ride' });
   if (by !== 'driver' && ride.driverId) notify(ride.driverId, { title: 'Trip completed by support', body: 'Dispatch ended this trip for you.', rideId: ride.id });
   return ride;
 }
@@ -373,7 +376,7 @@ function captureFare(ride, amountCents) {
     payments.voidHold({ auth, key: `ride-void:${ride.id}` });
     ride.payment = { ...ride.payment, status: 'failed', failureReason: tx.failureReason, dueCents: amountCents, paidCents: 0 };
     ride.flags = [...new Set([...ride.flags, 'payment_failed'])];
-    notifyStaff({ title: 'Payment failed', body: `${fmt(amountCents)} on ride ${ride.id.slice(-6)}: ${tx.failureReason}`, rideId: ride.id, kind: 'payment' });
+    notifyStaff({ title: 'Payment failed', body: `${fmt(amountCents, ride.currency)} on ride ${ride.id.slice(-6)}: ${tx.failureReason}`, rideId: ride.id, kind: 'payment' });
   }
 }
 
@@ -409,7 +412,7 @@ function payOutstanding(user, rideId, paymentMethodId) {
 
 function chargeCancelFee(ride, reason) {
   const option = optionOf(ride);
-  const fee = option.cancelFeeCents;
+  const fee = pricing.priceFor(option, areaOf(ride)).cancelFeeCents;
   if (ride.payment.type === 'cash') {
     // Nothing to charge on a cash ride: the fee becomes a balance the rider pays by card or wallet.
     ride.payment = { ...ride.payment, status: 'failed', failureReason: `${reason} on a cash ride. Please pay it with a card, Apple Pay or PayPal.`, dueCents: fee, paidCents: 0 };
@@ -437,7 +440,7 @@ function chargeCancelFee(ride, reason) {
 function cancelFeeFor(ride) {
   if (ride.status === 'searching') return 0;
   if (ride.status === 'accepted' && ago(ride.acceptedAt) <= FREE_CANCEL_S) return 0;
-  if (['accepted', 'arrived'].includes(ride.status)) return optionOf(ride).cancelFeeCents;
+  if (['accepted', 'arrived'].includes(ride.status)) return pricing.priceFor(optionOf(ride), areaOf(ride)).cancelFeeCents;
   return null; // can't cancel
 }
 
@@ -452,7 +455,7 @@ function riderCancel(user, rideId, reason) {
   if (fee > 0) chargeCancelFee(ride, 'Cancellation fee'); else releaseHold(ride);
   ride.cancel = { by: 'rider', reason: (reason || '').slice(0, 200) || null, feeCents: fee, at: db.now() };
   touch(ride, 'canceled', 'rider');
-  if (ride.driverId) notify(ride.driverId, { title: 'Ride canceled', body: fee ? `The rider canceled. You’ll receive ${fmt(ride.earnings.driverCents)}.` : 'The rider canceled this ride.', rideId: ride.id });
+  if (ride.driverId) notify(ride.driverId, { title: 'Ride canceled', body: fee ? `The rider canceled. You’ll receive ${fmt(ride.earnings.driverCents, ride.currency)}.` : 'The rider canceled this ride.', rideId: ride.id });
   if (pending) bump(pending.driverId);
   return ride;
 }
@@ -495,7 +498,7 @@ function reportNoShow(driverUserId, rideId) {
   chargeCancelFee(ride, 'No-show fee');
   ride.cancel = { by: 'driver', reason: 'Rider no-show', feeCents: ride.finalFare.totalCents, at: db.now() };
   touch(ride, 'canceled', 'driver', 'No-show');
-  notify(ride.riderId, { title: 'Ride canceled — no-show', body: `Your driver waited ${Math.round(waited / 60)} min. A no-show fee of ${fmt(ride.finalFare.totalCents)} applies. Contact support if this is wrong.`, rideId: ride.id, kind: 'ride' });
+  notify(ride.riderId, { title: 'Ride canceled — no-show', body: `Your driver waited ${Math.round(waited / 60)} min. A no-show fee of ${fmt(ride.finalFare.totalCents, ride.currency)} applies. Contact support if this is wrong.`, rideId: ride.id, kind: 'ride' });
   return ride;
 }
 
@@ -553,7 +556,7 @@ async function changeRide(user, rideId, { pickup, dropoff, note }) {
   ride.lastChange = { at: db.now(), text: messages.join(' · ') };
   touch(ride, null);
   if (ride.driverId) {
-    notify(ride.driverId, { title: 'Rider updated the trip', body: `${messages.join(' · ')}${pickup || dropoff ? ` · Fare now ${fmt(ride.fare.totalCents)}` : ''}`, rideId: ride.id, kind: 'ride' });
+    notify(ride.driverId, { title: 'Rider updated the trip', body: `${messages.join(' · ')}${pickup || dropoff ? ` · Fare now ${fmt(ride.fare.totalCents, ride.currency)}` : ''}`, rideId: ride.id, kind: 'ride' });
   }
   return ride;
 }
@@ -749,7 +752,14 @@ function checkDocumentExpiry() {
   db.save();
 }
 
-const fmt = (cents) => `$${(cents / 100).toFixed(2)}`;
+/** Money for messages, in the ride's currency: "$12.50", "DJF 1,250", "ETB 230.00". */
+const fmt = (cents, currency = 'USD') => {
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100);
+  } catch {
+    return `${currency} ${(cents / 100).toFixed(2)}`;
+  }
+};
 
 module.exports = {
   RideError, ACTIVE, STATUS_LABEL, OFFER_TIMEOUT_S, NO_SHOW_WAIT_S, FREE_CANCEL_S, GPS_STALE_S,
