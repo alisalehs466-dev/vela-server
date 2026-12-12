@@ -171,6 +171,7 @@ route('POST', '/api/devices', async ({ user, body, token }) => {
   db.remove('devices', (d) => d.token === tokenHex);
   db.insert('devices', { id: db.id('dev'), userId: user.id, token: tokenHex, bundleId: clean(body.bundleId, 100),
     sandbox: !!body.sandbox, sessionHash: auth.sha256(token), at: db.now() });
+  console.log('Push device registered', user.role, clean(body.bundleId, 100), body.sandbox ? 'sandbox' : 'production');
   return { ok: true };
 });
 

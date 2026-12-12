@@ -94,7 +94,10 @@ function sendPush(device, { title, body, rideId, kind }) {
     });
     // Apple explains rejections in the body (e.g. BadDeviceToken, InvalidProviderToken).
     req.on('data', (chunk) => { reply += chunk; });
-    req.on('end', () => { if (status && status !== 200) console.error('APNs', status, device.bundleId, reply); });
+    req.on('end', () => {
+      if (status === 200) console.log('APNs delivered', kind, device.bundleId, device.sandbox ? 'sandbox' : 'production');
+      else console.error('APNs', status, device.bundleId, reply);
+    });
     req.on('end', () => client.close());
     req.on('error', () => client.close());
     // Same tones as the apps: a ring for ride requests, a chime for everything else.
