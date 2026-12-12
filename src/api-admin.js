@@ -109,7 +109,9 @@ route('POST', '/api/admin/password', async (ctx) => {
   const user = staff(ctx);
   const { body } = ctx;
   if (!auth.checkPassword(body.current, user.passwordHash)) throw new HttpError(401, 'Current password is incorrect.');
-  if (String(body.next || '').length < 12) throw new HttpError(422, 'Use at least 12 characters.');
+  // With the 6-digit code required at sign-in, a shorter password is acceptable; without it, require 12+.
+  const min = settings().requireMfa ? 6 : 12;
+  if (String(body.next || '').length < min) throw new HttpError(422, `Use at least ${min} characters.`);
   user.passwordHash = auth.hashPassword(body.next);
   user.mustChangePassword = false;
   db.save();
