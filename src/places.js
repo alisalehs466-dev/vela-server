@@ -9,6 +9,8 @@
 const KEY = process.env.GOOGLE_MAPS_KEY || '';
 const TIMEOUT_MS = 4000;
 const LANGS = new Set(['en', 'fr', 'es', 'ar', 'so']);
+// Vela only serves these countries, so search only finds places there (Google region codes).
+const COUNTRIES = String(process.env.SERVICE_COUNTRIES || 'dj,et,so').toLowerCase().split(',').map((c) => c.trim()).filter((c) => /^[a-z]{2}$/.test(c));
 
 const enabled = () => !!KEY;
 
@@ -31,6 +33,7 @@ async function google(url, { method = 'GET', body, fields }) {
 async function autocomplete(input, near, lang, session) {
   const body = {
     input,
+    ...(COUNTRIES.length ? { includedRegionCodes: COUNTRIES.slice(0, 15) } : {}),
     ...(LANGS.has(lang) ? { languageCode: lang } : {}),
     ...(session ? { sessionToken: session } : {}),
     ...(near ? { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 50000 } }, origin: { latitude: near.lat, longitude: near.lng } } : {}),

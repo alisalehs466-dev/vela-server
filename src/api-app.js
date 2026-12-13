@@ -270,6 +270,9 @@ route('GET', '/api/directions', async ({ user, query }) => {
   const to = { lat: tLat, lng: tLng };
   if (!geo.validPoint(from) || !geo.validPoint(to)) throw new HttpError(422, 'Invalid points.');
   if (geo.haversine(from, to) > 300_000) throw new HttpError(422, 'Too far for directions.');
+  // Only where Vela operates, so nobody can use the paid Google key for other places.
+  if (!geo.areaFor(from) || !geo.areaFor(to)) throw new HttpError(422, 'Vela isn’t available here yet.');
+  searchLimit(user);
   const lang = /^[a-z]{2}$/.test(String(query.lang || '')) ? query.lang : 'en';
   const d = await geo.directions(from, to, lang);
   if (!d) throw new HttpError(503, 'Directions are unavailable right now.');
