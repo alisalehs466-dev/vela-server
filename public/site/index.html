@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Vela — Safe, reliable rides in Djibouti, Ethiopia and Somalia</title>
+  <meta name="description" content="Vela is the ride-hailing app for the Horn of Africa. Book a car in minutes, see your price before you ride, pay with cash or card, and track your driver live. Drive with Vela and keep 75% of every fare.">
+  <meta name="theme-color" content="#111418">
+  <link rel="canonical" href="https://vela-sas.com/">
+  <link rel="icon" href="/logo-mark.svg">
+  <link rel="apple-touch-icon" href="/app-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Vela — Your ride, in minutes">
+  <meta property="og:description" content="Safe, reliable rides in Djibouti, Ethiopia and Somalia. Cash or card. Live tracking. PIN-verified pickups.">
+  <meta property="og:url" content="https://vela-sas.com/">
+  <meta property="og:image" content="https://vela-sas.com/app-icon.png">
+  <link rel="stylesheet" href="/site/site.css">
+</head>
+<body>
+
+<!-- Icon set -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.3l3 3 6-6.3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l8 3v6.1c0 4.7-3.3 8.4-8 9.9-4.7-1.5-8-5.2-8-9.9V5.8z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="17" height="12" rx="3"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="3"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/></symbol>
+  <symbol id="i-sos" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c1.4-3.6 4.4-5.5 8-5.5s6.6 1.9 8 5.5"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3.2 2"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12.2V4.5A1.5 1.5 0 014.5 3h7.7L21 11.8a1.5 1.5 0 010 2.1L13.9 21a1.5 1.5 0 01-2.1 0z"/><circle cx="7.8" cy="7.8" r="1.6"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0114 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8 8 0 01-11.8 7L3.5 20.5 5 15.6A8 8 0 1120.5 12z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5.5A1.5 1.5 0 0017.5 4h-12A2.5 2.5 0 003 6.5v11A2.5 2.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V9a1.5 1.5 0 00-1.5-1.5H5.5"/><circle cx="16" cy="13.5" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16.5V12l2-5h10l2 5v4.5"/><path d="M3.5 12.5h17M7 19.5v-3M17 19.5v-3"/><circle cx="7.5" cy="14.5" r=".8" fill="currentColor"/><circle cx="16.5" cy="14.5" r=".8" fill="currentColor"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <!-- Car drawn from the side for the ride-option cards -->
+  <symbol id="car-side" viewBox="0 0 200 80"><path d="M18 56c0-8 4-14 12-16l26-6 22-18c4-3 8-4 13-4h38c6 0 11 2 15 6l18 16 20 3c8 1 14 8 14 16v6c0 3-2 5-5 5H23c-3 0-5-2-5-5z" fill="currentColor"/><path d="M84 20h26v16H66zM116 20h18c3 0 6 1 8 3l13 13h-39z" fill="#fff" opacity=".55"/><circle cx="56" cy="64" r="12" fill="#111418"/><circle cx="56" cy="64" r="5" fill="#c9ccd2"/><circle cx="150" cy="64" r="12" fill="#111418"/><circle cx="150" cy="64" r="5" fill="#c9ccd2"/><rect x="176" y="46" width="10" height="5" rx="2" fill="#ffd27a"/></symbol>
+</svg>
+
+<header class="header" id="top">
+  <div class="wrap">
+    <a href="#top" class="logo" aria-label="Vela home"><img src="/logo-mark.svg" alt="">Vela</a>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="#ride" data-i18n="nav.ride">Ride</a>
+      <a href="#drive" data-i18n="nav.drive">Drive</a>
+      <a href="#cities" data-i18n="nav.cities">Cities</a>
+      <a href="#safety" data-i18n="nav.safety">Safety</a>
+      <a href="#faq" data-i18n="nav.help">Help</a>
+      <a href="#contact" data-i18n="nav.contact">Contact</a>
+    </nav>
+    <div class="header-right">
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+      </div>
+      <a href="#download" class="btn btn-primary" data-i18n="nav.get">Get the app</a>
+      <button class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <span class="eyebrow"><i></i><span data-i18n="hero.eyebrow">Now riding in Djibouti, Ethiopia &amp; Somalia</span></span>
+        <h1 data-i18n-html="hero.title">Your ride,<br><em>in minutes.</em></h1>
+        <p class="lead" data-i18n="hero.lead">Tap, ride, arrive. See your price before you book, watch your driver arrive live on the map, and pay the way you like — cash or card.</p>
+        <div class="hero-cta">
+          <a href="#download" class="store" aria-label="Vela on the App Store — coming soon">
+            <svg><use href="#i-phone"/></svg>
+            <span><small data-i18n="store.soon">Coming soon on the</small><b>App Store</b></span>
+          </a>
+          <a href="#drive" class="btn btn-ghost" data-i18n="hero.drive">Drive with Vela →</a>
+        </div>
+        <div class="hero-points">
+          <span><svg><use href="#i-check-circle"/></svg><span data-i18n="hero.p1">Upfront prices</span></span>
+          <span><svg><use href="#i-check-circle"/></svg><span data-i18n="hero.p2">Cash or card</span></span>
+          <span><svg><use href="#i-check-circle"/></svg><span data-i18n="hero.p3">PIN-verified pickups</span></span>
+        </div>
+      </div>
+
+      <div class="phone-stage" aria-hidden="true">
+        <div class="phone">
+          <div class="screen">
+            <svg class="map-svg" viewBox="0 0 276 586" preserveAspectRatio="xMidYMid slice">
+              <rect width="276" height="586" fill="#eef0ea"/>
+              <!-- blocks and park -->
+              <rect x="150" y="250" width="90" height="70" rx="8" fill="#dcebd3"/>
+              <rect x="20" y="60" width="70" height="60" rx="8" fill="#dcebd3"/>
+              <path d="M0 470 Q 140 430 276 480 V586 H0z" fill="#cfe3f3"/>
+              <!-- streets -->
+              <g stroke="#fff" stroke-linecap="round" fill="none">
+                <path d="M-10 160 L 290 120" stroke-width="14"/>
+                <path d="M-10 300 L 290 250" stroke-width="10"/>
+                <path d="M100 -10 L 140 600" stroke-width="12"/>
+                <path d="M220 -10 L 200 600" stroke-width="9"/>
+                <path d="M-10 400 L 290 360" stroke-width="9"/>
+                <path d="M40 -10 L 30 600" stroke-width="7"/>
+              </g>
+              <!-- route -->
+              <path id="route" d="M44 282 C 86 252, 74 222, 120 198 S 196 168, 188 136 S 220 98, 236 84" fill="none" stroke="#111418" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- pickup and drop-off -->
+              <rect x="36" y="274" width="16" height="16" rx="3" fill="#111418" stroke="#fff" stroke-width="3"/>
+              <rect x="228" y="76" width="16" height="16" rx="3" fill="#ff5a36" stroke="#fff" stroke-width="3"/>
+              <!-- car moving along the route -->
+              <g id="car">
+                <g transform="rotate(90)">
+                  <rect x="-9" y="-17" width="18" height="34" rx="7" fill="#111418" stroke="#fff" stroke-width="1.5"/>
+                  <rect x="-6" y="-11" width="12" height="6" rx="2" fill="#fff" opacity=".55"/>
+                  <rect x="-6" y="4" width="12" height="4" rx="2" fill="#fff" opacity=".35"/>
+                </g>
+                <animateMotion dur="9s" repeatCount="indefinite" rotate="auto" keyPoints="0.05;0.9;0.05" keyTimes="0;0.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"><mpath href="#route"/></animateMotion>
+              </g>
+            </svg>
+            <div class="tag" style="left:132px;top:96px">Drop-off <b>8:42</b></div>
+            <div class="sheet">
+              <div class="grab"></div>
+              <h4>Dropoff at 8:42 PM</h4>
+              <div class="sub">To Palais du Peuple · 9 min left</div>
+              <div class="bar"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+              <div class="driver">
+                <div class="avatar">AH</div>
+                <div class="who"><b>Ahmed ★ 4.96</b><span>Toyota Corolla</span></div>
+                <span class="plate">VELA01</span>
+              </div>
+              <div class="pin"><span>Vela Go · Cash</span><span>DJF 886</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="float-card fc-1"><div class="ic" style="background:#e3f4ea;color:#0f7b4b"><svg width="20" height="20"><use href="#i-shield"/></svg></div><div><b>PIN verified</b><span>Right car, right rider</span></div></div>
+        <div class="float-card fc-2"><div class="ic" style="background:#fff0eb;color:#c23b1c"><svg width="20" height="20"><use href="#i-clock"/></svg></div><div><b>Driver 3 min away</b><span>Live on the map</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trust strip -->
+  <div class="strip">
+    <div class="wrap">
+      <div class="stat"><b>3</b><span data-i18n="stat.countries">countries</span></div>
+      <div class="stat"><b>5</b><span data-i18n="stat.cities">cities and regions</span></div>
+      <div class="stat"><b data-i18n="stat.payv">Cash + card</b><span data-i18n="stat.pay">pay your way</span></div>
+      <div class="stat"><b>75%</b><span data-i18n="stat.keep">of each fare goes to the driver</span></div>
+    </div>
+  </div>
+
+  <!-- How it works -->
+  <section id="ride">
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <span class="kicker" data-i18n="how.kicker">How it works</span>
+        <h2 data-i18n="how.title">A ride in three taps.</h2>
+        <p data-i18n="how.lead">No haggling, no waiting by the road. Vela finds the nearest driver and gets you moving.</p>
+      </div>
+      <div class="steps">
+        <div class="step reveal"><div class="num">1</div><h3 data-i18n="how.s1t">Set your destination</h3><p data-i18n="how.s1">Search any place or drop a pin. You'll see the price for each ride type before you book — no surprises.</p></div>
+        <div class="step reveal"><div class="num">2</div><h3 data-i18n="how.s2t">Meet your driver</h3><p data-i18n="how.s2">Watch your car arrive live with the time left. Check the plate, then share your 4-digit PIN to start the trip.</p></div>
+        <div class="step reveal"><div class="num">3</div><h3 data-i18n="how.s3t">Ride and arrive</h3><p data-i18n="how.s3">Follow the trip on the map, share it with family, and pay with cash or card when you arrive. Rate your driver.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ride options -->
+  <section class="soft">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="kicker" data-i18n="opt.kicker">Ride options</span>
+        <h2 data-i18n="opt.title">The right car for every trip.</h2>
+        <p data-i18n="opt.lead">From the daily commute to the airport run with the whole family.</p>
+      </div>
+      <div class="options">
+        <article class="option reveal">
+          <div class="car" style="color:#6b7280"><svg viewBox="0 0 200 80"><use href="#car-side"/></svg></div>
+          <h3>Vela Go</h3>
+          <p data-i18n="opt.go">Affordable everyday rides.</p>
+          <ul>
+            <li><svg><use href="#i-check"/></svg><span data-i18n="opt.go1">Up to 4 riders</span></li>
+            <li><svg><use href="#i-check"/></svg><span data-i18n="opt.go2">Lowest price</span></li>
+            <li><svg><use href="#i-check"/></svg><span data-i18n="opt.go3">Cash or card</span></li>
+          </ul>
+        </article>
+        <article class="option featured reveal">
+          <div class="car" style="color:#e9eaee"><svg viewBox="0 0 200 80"><use href="#car-side"/></svg></div>
+          <h3>Vela Comfort <span class="badge" data-i18n="opt.popular">Popular</span></h3>
+          <p data-i18n="opt.comfort">Newer cars with extra legroom.</p>
+          <ul>
+            <li><svg><use href="#i-check"/></svg><span data-i18n="opt.c1">Cars 2019 or newer</span></li>
+            <li><svg><use href="#i-check"/></svg><span data-i18n="opt.c2">Extra legroom</span></li>
+            <li><svg><use href="#i-check"/></svg><span data-i18n="opt.c3">Up to 4 riders</span></li>
+          </ul>
+        </article>
+        <article class="option reveal">
+          <div class="car" style="color:#111418"><svg viewBox="0 0 200 80"><use href="#car-side"/></svg></div>
+          <h3>Vela XL</h3>
+          <p data-i18n="opt.xl">Room for the whole group.</p>
+          <ul>
+            <li><svg><use href="#i-check"/></svg><span data-i18n="opt.x1">Up to 6 riders</span></li>
+            <li><svg><use href="#i-check"/></svg><span data-i18n="opt.x2">Extra luggage space</span></li>
+            <li><svg><use href="#i-check"/></svg><span data-i18n="opt.x3">Great for the airport</span></li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Cities -->
+  <section id="cities">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="kicker" data-i18n="city.kicker">Where we ride</span>
+        <h2 data-i18n="city.title">Built for the Horn of Africa.</h2>
+        <p data-i18n="city.lead">Prices are shown in your local currency and change automatically with where you are.</p>
+      </div>
+      <div class="cities">
+        <div class="city reveal"><span class="flag">Djibouti</span><span class="cur">DJF</span><h3>Djibouti City</h3><p data-i18n="city.dj">Balbala, Plateau du Serpent, Haramous, the airport and the port.</p></div>
+        <div class="city reveal"><span class="flag" data-i18n="city.et">Ethiopia</span><span class="cur">ETB</span><h3>Addis Ababa</h3><p data-i18n="city.add">Bole, Piassa, Kazanchis and across the city.</p></div>
+        <div class="city reveal"><span class="flag" data-i18n="city.so">Somalia</span><span class="cur">USD</span><h3>Mogadishu</h3><p data-i18n="city.mog">Hodan, Wadajir, the airport and the city centre.</p></div>
+        <div class="city reveal"><span class="flag">Somaliland</span><span class="cur">USD</span><h3>Hargeisa</h3><p data-i18n="city.har">Also serving Berbera and Burao.</p></div>
+        <div class="city reveal"><span class="flag">Puntland</span><span class="cur">USD</span><h3>Bosaso &amp; Garowe</h3><p data-i18n="city.pl">Reliable rides across both cities.</p></div>
+        <a href="#contact" class="city soon reveal"><span class="flag" data-i18n="city.next">Coming next</span><h3 data-i18n="city.yours">Your city?</h3><p data-i18n="city.ask">Tell us where you want Vela next →</p></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Safety -->
+  <section id="safety" class="dark">
+    <div class="wrap split">
+      <div class="reveal">
+        <div class="section-head" style="margin-bottom:0">
+          <span class="kicker" data-i18n="safe.kicker">Safety</span>
+          <h2 data-i18n="safe.title">Safety on every trip.</h2>
+          <p data-i18n="safe.lead">Every Vela driver is checked before their first trip, and every ride has safety tools built in, from pickup to drop-off.</p>
+        </div>
+      </div>
+      <div class="features">
+        <div class="feature reveal"><div class="ic"><svg><use href="#i-pin"/></svg></div><h3 data-i18n="safe.f1t">PIN at pickup</h3><p data-i18n="safe.f1">The trip only starts when your driver enters your 4-digit PIN. You always get in the right car.</p></div>
+        <div class="feature reveal"><div class="ic"><svg><use href="#i-user"/></svg></div><h3 data-i18n="safe.f2t">Verified drivers</h3><p data-i18n="safe.f2">Licence, insurance and vehicle are reviewed by our team before a driver can go online.</p></div>
+        <div class="feature reveal"><div class="ic"><svg><use href="#i-share"/></svg></div><h3 data-i18n="safe.f3t">Share your trip</h3><p data-i18n="safe.f3">Send a live link so family can follow your car on the map until you arrive.</p></div>
+        <div class="feature reveal"><div class="ic"><svg><use href="#i-sos"/></svg></div><h3 data-i18n="safe.f4t">Safety button</h3><p data-i18n="safe.f4">Report a problem or call emergency services from the trip screen, with your location sent to our team.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Payments -->
+  <section class="soft">
+    <div class="wrap split">
+      <div class="reveal">
+        <div class="section-head" style="margin-bottom:0">
+          <span class="kicker" data-i18n="pay.kicker">Payments</span>
+          <h2 data-i18n="pay.title">Pay your way.</h2>
+          <p data-i18n="pay.lead">The price is fixed before you ride. Pay in cash to the driver or with your card in the app — in Djibouti francs, Ethiopian birr or US dollars.</p>
+        </div>
+      </div>
+      <div class="panel reveal">
+        <div class="pay-row"><div class="ic"><svg><use href="#i-cash"/></svg></div><div><b data-i18n="pay.cash">Cash</b><span data-i18n="pay.cashd">Pay the driver at the end of the trip</span></div><div class="check"><svg><use href="#i-check"/></svg></div></div>
+        <div class="pay-row"><div class="ic"><svg><use href="#i-card"/></svg></div><div><b data-i18n="pay.card">Debit or credit card</b><span>Visa · Mastercard</span></div><div class="check"><svg><use href="#i-check"/></svg></div></div>
+        <div class="pay-row"><div class="ic"><svg><use href="#i-wallet"/></svg></div><div><b data-i18n="pay.mm">Mobile money</b><span>D-Money · Zaad · EVC Plus · telebirr</span></div><span class="pill" data-i18n="pay.soon">Coming soon</span></div>
+        <div class="pay-row"><div class="ic"><svg><use href="#i-tag"/></svg></div><div><b data-i18n="pay.up">Upfront price</b><span data-i18n="pay.upd">Know the fare before you book</span></div><div class="check"><svg><use href="#i-check"/></svg></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Drive -->
+  <section id="drive">
+    <div class="wrap">
+      <div class="drive reveal">
+        <div>
+          <span class="kicker" data-i18n="drive.kicker">Drive with Vela</span>
+          <h2 data-i18n="drive.title">Earn on your schedule.</h2>
+          <p class="lead" data-i18n="drive.lead">Use your own car, choose your own hours, and keep 75% of every fare.</p>
+          <ul class="perks">
+            <li><svg><use href="#i-check-circle"/></svg><span data-i18n="drive.p1">Ride requests ring on your phone, even with the app closed</span></li>
+            <li><svg><use href="#i-check-circle"/></svg><span data-i18n="drive.p2">Turn-by-turn navigation with Google Maps</span></li>
+            <li><svg><use href="#i-check-circle"/></svg><span data-i18n="drive.p3">See your earnings for every trip, day and week</span></li>
+            <li><svg><use href="#i-check-circle"/></svg><span data-i18n="drive.p4">Sign up in the app: licence, insurance and car details</span></li>
+          </ul>
+          <a href="#download" class="btn btn-light" data-i18n="drive.cta">Get Vela Driver</a>
+        </div>
+        <div class="earn" aria-label="Example driver earnings">
+          <h3 data-i18n="drive.week">Example week</h3>
+          <div class="big">DJF 48,600</div>
+          <span class="muted" style="font-size:14px" data-i18n="drive.trips">62 trips · 31 hours online</span>
+          <div class="chart" aria-hidden="true"><i style="height:45%"></i><i style="height:62%"></i><i style="height:38%"></i><i style="height:74%"></i><i class="hi" style="height:100%"></i><i style="height:88%"></i><i style="height:52%"></i></div>
+          <div class="days" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+          <div class="row"><span data-i18n="drive.keep">You keep</span><b>75%</b></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="soft">
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <span class="kicker" data-i18n="faq.kicker">Help</span>
+        <h2 data-i18n="faq.title">Questions, answered.</h2>
+      </div>
+      <div class="faq reveal">
+        <details><summary data-i18n="faq.q1">How is the price calculated?</summary><p data-i18n="faq.a1">Each ride has a base fare plus a rate per kilometre and per minute, in your local currency. You see the full price before you book, and it's locked when you request the ride.</p></details>
+        <details><summary data-i18n="faq.q2">Can I pay with cash?</summary><p data-i18n="faq.a2">Yes. Choose Cash before you book and pay the driver the amount shown in the app at the end of the trip. You can also pay by card.</p></details>
+        <details><summary data-i18n="faq.q3">What is the 4-digit PIN?</summary><p data-i18n="faq.a3">Every ride has a PIN shown in your app. Tell it to your driver when you get in — the trip can't start without it, so you always know you're in the right car.</p></details>
+        <details><summary data-i18n="faq.q4">How do I become a Vela driver?</summary><p data-i18n="faq.a4">Download Vela Driver, create an account and add your driving licence, insurance and car details. Our team reviews your application, and once approved you can go online and start earning.</p></details>
+        <details><summary data-i18n="faq.q5">Can I cancel a ride?</summary><p data-i18n="faq.a5">Yes. Cancelling is free for 2 minutes after a driver accepts your ride. After that, a small cancellation fee may apply to pay the driver for their time, and the app shows it before you confirm.</p></details>
+        <details><summary data-i18n="faq.q6">I left something in the car. What do I do?</summary><p data-i18n="faq.a6">Open the trip in your ride history and contact the driver or our support team from there. We'll help you get it back.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Download -->
+  <section id="download" class="dark download">
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <span class="kicker" data-i18n="dl.kicker">Get the app</span>
+        <h2 data-i18n="dl.title">Two apps. One trusted ride.</h2>
+        <p data-i18n="dl.lead">Vela for riders and Vela Driver for drivers, both for iPhone. Launching soon on the App Store.</p>
+      </div>
+      <div class="phones">
+        <div class="app-card reveal"><img src="/app-icon.png" alt=""><div><b>Vela</b><span class="desc" data-i18n="dl.rider">Book rides in minutes</span><span class="store store-light"><svg><use href="#i-phone"/></svg><span><small data-i18n="store.soon">Coming soon on the</small><b>App Store</b></span></span></div></div>
+        <div class="app-card reveal"><img src="/app-icon.png" alt=""><div><b>Vela Driver</b><span class="desc" data-i18n="dl.driver">Drive and earn</span><span class="store store-light"><svg><use href="#i-phone"/></svg><span><small data-i18n="store.soon">Coming soon on the</small><b>App Store</b></span></span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Contact -->
+  <section id="contact">
+    <div class="wrap contact">
+      <div class="reveal">
+        <div class="section-head" style="margin-bottom:0">
+          <span class="kicker" data-i18n="ct.kicker">Contact</span>
+          <h2 data-i18n="ct.title">Talk to us.</h2>
+          <p data-i18n="ct.lead">Questions about a ride, driving with Vela, or working together? Send us a message and our team will reply by email.</p>
+        </div>
+        <div class="contact-list">
+          <div class="contact-item"><div class="ic"><svg><use href="#i-chat"/></svg></div><div><b data-i18n="ct.r">Riders and drivers</b><span data-i18n="ct.rd">For a trip, use Help in the app: it's the fastest way to reach us.</span></div></div>
+          <div class="contact-item"><div class="ic"><svg><use href="#i-car"/></svg></div><div><b data-i18n="ct.b">Businesses and partners</b><span data-i18n="ct.bd">Rides for your staff and guests, or fleet partnerships.</span></div></div>
+          <div class="contact-item"><div class="ic"><svg><use href="#i-map"/></svg></div><div><b data-i18n="ct.c">New cities</b><span data-i18n="ct.cd">Want Vela in your city? Let us know.</span></div></div>
+        </div>
+      </div>
+      <form class="panel reveal" id="contact-form" novalidate>
+        <div class="row2">
+          <div class="field"><label for="cf-name" data-i18n="f.name">Name</label><input id="cf-name" name="name" autocomplete="name" required maxlength="80"></div>
+          <div class="field"><label for="cf-email" data-i18n="f.email">Email</label><input id="cf-email" name="email" type="email" autocomplete="email" required maxlength="120"></div>
+        </div>
+        <div class="field"><label for="cf-topic" data-i18n="f.topic">Topic</label>
+          <select id="cf-topic" name="topic">
+            <option value="rider" data-i18n="f.t1">I'm a rider</option>
+            <option value="driver" data-i18n="f.t2">I want to drive</option>
+            <option value="business" data-i18n="f.t3">Business or partnership</option>
+            <option value="press" data-i18n="f.t4">Press</option>
+            <option value="other" data-i18n="f.t5">Something else</option>
+          </select>
+        </div>
+        <div class="field"><label for="cf-msg" data-i18n="f.msg">Message</label><textarea id="cf-msg" name="message" required maxlength="1500"></textarea></div>
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <div id="form-msg" class="form-msg" role="status" aria-live="polite" hidden></div>
+        <button class="btn btn-dark" type="submit" data-i18n="f.send">Send message</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <a href="#top" class="logo"><img src="/logo-mark.svg" alt="">Vela</a>
+        <p class="about" data-i18n="ft.about">Safe, reliable rides across Djibouti, Ethiopia and Somalia.</p>
+      </div>
+      <div><h4 data-i18n="ft.co">Company</h4><ul><li><a href="#ride" data-i18n="nav.ride">Ride</a></li><li><a href="#drive" data-i18n="nav.drive">Drive</a></li><li><a href="#cities" data-i18n="nav.cities">Cities</a></li></ul></div>
+      <div><h4 data-i18n="ft.help">Support</h4><ul><li><a href="#safety" data-i18n="nav.safety">Safety</a></li><li><a href="#faq" data-i18n="nav.help">Help</a></li><li><a href="#contact" data-i18n="nav.contact">Contact</a></li></ul></div>
+      <div><h4 data-i18n="ft.legal">Legal</h4><ul><li><a href="/privacy" data-i18n="ft.privacy">Privacy policy</a></li><li><a href="/terms" data-i18n="ft.terms">Terms of service</a></li></ul></div>
+    </div>
+    <div class="bottom"><span>© <span id="year">2026</span> Vela</span><span>vela-sas.com</span></div>
+  </div>
+</footer>
+
+<script src="/site/site.js"></script>
+</body>
+</html>

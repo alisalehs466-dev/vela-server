@@ -45,7 +45,7 @@ if (created && process.env.NODE_ENV !== 'test') {
   fs.writeFileSync(file, [
     'Vela Super Admin dashboard — keep this file private.',
     '',
-    `URL:       ${process.env.PUBLIC_URL || `http://localhost:${PORT}`}`,
+    `URL:       ${process.env.PUBLIC_URL || `http://localhost:${PORT}`}/admin`,
     `Email:     ${created.adminEmail}`,
     // In production you chose the password yourself, so it is never written to disk.
     `Password:  ${process.env.NODE_ENV === 'production' ? '(the VELA_ADMIN_PASSWORD you set)' : created.adminPassword}`,
@@ -60,7 +60,7 @@ if (created && process.env.NODE_ENV !== 'test') {
 
 H.route('GET', '/api/health', async () => ({ ok: true, time: db.now(), push: pushEnabled }));
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const TYPES = { '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
@@ -125,7 +125,11 @@ const server = http.createServer((req, res) => {
     return serveFile(res, path.join(db.DATA_DIR, 'uploads', `${photo[1]}.jpg`), 'public, max-age=86400');
   }
   if (/^\/t\/[\w-]+$/.test(url.pathname)) return serveFile(res, path.join(PUBLIC_DIR, 'track.html'));
-  const rel = path.normalize(url.pathname === '/' ? '/index.html' : url.pathname).replace(/^(\.\.[/\\])+/, '');
+  // Public company website, and the staff dashboard at /admin.
+  const PAGES = { '/': 'site/index.html', '/privacy': 'site/privacy.html', '/terms': 'site/terms.html', '/admin': 'index.html' };
+  if (url.pathname === '/admin/' || url.pathname === '/index.html') { res.writeHead(301, { Location: '/admin' }); res.end(); return; }
+  if (PAGES[url.pathname]) return serveFile(res, path.join(PUBLIC_DIR, PAGES[url.pathname]));
+  const rel = path.normalize(url.pathname).replace(/^(\.\.[/\\])+/, '');
   const file = path.join(PUBLIC_DIR, rel);
   if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403); res.end(); return; }
   serveFile(res, file, rel.startsWith('/vendor/') ? 'public, max-age=604800' : 'no-cache');

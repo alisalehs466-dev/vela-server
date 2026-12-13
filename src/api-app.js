@@ -62,6 +62,26 @@ function rideForParticipant(user, id) {
 
 const driverOf = (user) => db.find('drivers', (d) => d.userId === user.id);
 
+// ---- website ------------------------------------------------------------
+
+// Contact form on vela-sas.com. Messages appear in the dashboard's alerts.
+// Limited to 8 per IP per 15 minutes; the hidden "website" field catches bots.
+route('POST', '/api/public/contact', async ({ body, req }) => {
+  const limitKey = `contact|${clientIp(req)}`;
+  throttle(limitKey);
+  recordFailure(limitKey);
+  if (clean(body.website)) return { ok: true };
+  const name = clean(body.name, 80);
+  const email = clean(body.email, 120).toLowerCase();
+  const topic = ['rider', 'driver', 'business', 'press', 'other'].includes(body.topic) ? body.topic : 'other';
+  const message = clean(body.message, 1500);
+  if (name.length < 2) throw new HttpError(422, 'Enter your name.');
+  if (!emailOk(email)) throw new HttpError(422, 'Enter a valid email address.');
+  if (message.length < 10) throw new HttpError(422, 'Write a short message (at least 10 characters).');
+  notifyStaff({ title: `Website message (${topic})`, body: `${name} <${email}>: ${message}`, kind: 'support' });
+  return { ok: true };
+});
+
 // ---- accounts -----------------------------------------------------------
 
 route('POST', '/api/auth/signup', async ({ body, req }) => {
