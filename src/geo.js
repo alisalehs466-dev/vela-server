@@ -75,6 +75,54 @@ function simplify(points, max = 300) {
   return out;
 }
 
+// ---- Turn-by-turn directions for the apps --------------------------------
+// Apple Maps has no driving directions in Djibouti, Ethiopia or Somalia, so the
+// apps ask us. Answers are cached briefly: many requests repeat (reroutes,
+// rider and driver following the same trip).
+
+const directionsCache = new Map();
+
+async function directions(a, b) {
+  const key = [a.lat, a.lng, b.lat, b.lng].map((n) => n.toFixed(4)).join(',');
+  const hit = directionsCache.get(key);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.value;
+  if (process.env.ROUTING_DISABLED === '1') return null;
+  try {
+    const url = `${ROUTING_URL}/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=polyline&steps=true`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(ROUTING_TIMEOUT_MS) });
+    const body = await res.json();
+    const r = body.routes && body.routes[0];
+    if (body.code !== 'Ok' || !r) return null;
+    // One path for the whole trip; each step says where on it its maneuver happens.
+    const path = [];
+    const steps = [];
+    for (const leg of r.legs) {
+      for (const s of leg.steps) {
+        // The maneuver happens at the first point of the step (shared with the end of the previous one).
+        const at = Math.max(0, path.length - 1);
+        const pts = decodePolyline(s.geometry);
+        if (path.length) pts.shift();
+        path.push(...pts);
+        const m = s.maneuver || {};
+        steps.push({
+          type: m.type || 'continue',
+          modifier: m.modifier || null,
+          name: s.name || s.ref || null,
+          exit: m.exit || null,
+          at, // index in `path` where this maneuver is
+          distanceM: Math.round(s.distance),
+        });
+      }
+    }
+    const value = { distanceM: Math.round(r.distance), durationS: Math.round(r.duration), path, steps, source: 'osrm' };
+    directionsCache.set(key, { at: Date.now(), value });
+    if (directionsCache.size > 2000) directionsCache.delete(directionsCache.keys().next().value);
+    return value;
+  } catch (_) {
+    return null;
+  }
+}
+
 async function route(a, b) {
   if (process.env.ROUTING_DISABLED !== '1') {
     try {
@@ -100,4 +148,4 @@ async function route(a, b) {
   };
 }
 
-module.exports = { haversine, estimateDriveSeconds, liveDriveSeconds, validPoint, areaFor, route, CITY_SPEED_MPS, ROAD_FACTOR };
+module.exports = { haversine, estimateDriveSeconds, liveDriveSeconds, validPoint, areaFor, route, directions, CITY_SPEED_MPS, ROAD_FACTOR };

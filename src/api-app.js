@@ -259,6 +259,21 @@ route('POST', '/api/notifications/read', async ({ user, body }) => {
 // ---- map + quotes -------------------------------------------------------
 
 /** Approximate positions of free cars near a point (no identities). */
+// Road directions for the apps where Apple Maps has none (Djibouti, Ethiopia, Somalia).
+// Signed-in users only, so the routing service can't be used by others through us.
+route('GET', '/api/directions', async ({ user, query }) => {
+  need(user);
+  const [fLat, fLng] = String(query.from || '').split(',').map(Number);
+  const [tLat, tLng] = String(query.to || '').split(',').map(Number);
+  const from = { lat: fLat, lng: fLng };
+  const to = { lat: tLat, lng: tLng };
+  if (!geo.validPoint(from) || !geo.validPoint(to)) throw new HttpError(422, 'Invalid points.');
+  if (geo.haversine(from, to) > 300_000) throw new HttpError(422, 'Too far for directions.');
+  const d = await geo.directions(from, to);
+  if (!d) throw new HttpError(503, 'Directions are unavailable right now.');
+  return d;
+});
+
 route('GET', '/api/drivers/nearby', async ({ query }) => {
   const p = { lat: Number(query.lat), lng: Number(query.lng) };
   if (!geo.validPoint(p)) return { cars: [] };

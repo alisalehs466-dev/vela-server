@@ -138,6 +138,9 @@ function offerView(ride, offer) {
     riderName: shortName(rider),
     riderRating: rating(rider),
     byDispatch: !!offer.byStaff,
+    // The driver sees amounts and distances the way they're used where the ride is.
+    currency: ride.currency,
+    units: pricing.unitsFor(db.byId('serviceAreas', ride.areaId)),
     cash: ride.payment.type === 'cash',
   };
 }
@@ -152,6 +155,7 @@ function receipt(ride) {
   return {
     receiptNumber: `VR-${ride.id.slice(-8).toUpperCase()}`,
     rideId: ride.id,
+    currency: ride.currency || 'USD',
     status: ride.status,
     date: ride.completedAt || (ride.cancel && ride.cancel.at) || ride.createdAt,
     riderName: rider ? rider.name : 'Deleted user',
