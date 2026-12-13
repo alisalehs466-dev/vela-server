@@ -259,6 +259,7 @@ function attention() {
     if (r.flags.includes('unassigned') && r.status === 'no_drivers') items.push({ kind: 'unassigned', rideId: r.id, text: `No driver found for ${r.pickup.name || r.pickup.address}`, at: r.updatedAt });
     if (r.status === 'searching' && Date.now() - Date.parse(r.searchStartedAt) > 60_000) items.push({ kind: 'slow_match', rideId: r.id, text: `Still searching after ${Math.round((Date.now() - Date.parse(r.searchStartedAt)) / 60000)} min`, at: r.searchStartedAt });
     if (r.flags.includes('gps_lost') && rides.ACTIVE.includes(r.status)) items.push({ kind: 'gps_lost', rideId: r.id, text: 'Driver GPS signal lost', at: r.updatedAt });
+    if (r.flags.includes('safety_check') && r.safetyCheck && r.safetyCheck.status === 'pending') items.push({ kind: 'safety', rideId: r.id, text: r.safetyCheck && r.safetyCheck.escalated ? 'Safety check not answered by rider' : 'Safety check sent to rider', at: (r.safetyCheck && r.safetyCheck.at) || r.updatedAt });
     if (r.flags.includes('driver_unreachable') && rides.ACTIVE.includes(r.status)) items.push({ kind: 'driver_unreachable', rideId: r.id, text: 'Driver app not connecting', at: r.updatedAt });
     if (r.flags.includes('payment_failed')) items.push({ kind: 'payment_failed', rideId: r.id, text: `Payment failed: ${rides.fmt(r.payment.dueCents, r.currency)}`, at: r.updatedAt });
     if (r.pinAttempts >= 5 && r.status === 'arrived') items.push({ kind: 'pin_locked', rideId: r.id, text: 'Pickup PIN locked', at: r.updatedAt });

@@ -59,6 +59,8 @@ function base(ride) {
     arrivedAt: ride.arrivedAt || null,
     startedAt: ride.startedAt || null,
     completedAt: ride.completedAt || null,
+    pausedAt: ride.status === 'in_progress' && ride.pause ? ride.pause.at : null,
+    endedEarly: ride.endedEarly ? { at: ride.endedEarly.at, distanceM: ride.endedEarly.distanceM } : null,
     flags: ride.flags,
     cancel: ride.cancel ? { by: ride.cancel.by, reason: ride.cancel.reason, feeCents: ride.cancel.feeCents } : null,
     timeline: timeline(ride),
@@ -69,15 +71,18 @@ function liveDriver(ride) {
   if (!ride.driverId) return {};
   const user = db.byId('users', ride.driverId);
   const d = db.find('drivers', (x) => x.userId === ride.driverId);
-  const loc = d && d.location;
   const active = ['accepted', 'arrived', 'in_progress'].includes(ride.status);
+  // Trip ended before the drop-off: keep showing where the car was when it ended.
+  const loc = active ? d && d.location : ride.status === 'completed' && ride.endedEarly ? ride.endedEarly.location : null;
   return {
     driver: { id: user.id, name: shortName(user), photoUrl: photoUrl(user), rating: rating(user), trips: d ? d.tripCount || 0 : 0 },
     vehicle: vehicleView(db.byId('vehicles', ride.vehicleId)),
-    driverLocation: active && loc
-      ? { lat: loc.lat, lng: loc.lng, heading: loc.heading, at: loc.at, ageS: Math.round((Date.now() - Date.parse(loc.at)) / 1000) }
+    driverLocation: loc
+      ? { lat: loc.lat, lng: loc.lng, heading: loc.heading ?? null, at: loc.at, ageS: Math.round((Date.now() - Date.parse(loc.at)) / 1000) }
       : null,
     etaS: active ? rides.liveEta(ride) : null,
+    // The route the driver's navigation is following to the next stop (same line in both apps).
+    navRoute: active && ride.navRoute && ride.navRoute.status === ride.status ? ride.navRoute.path : null,
   };
 }
 
@@ -95,6 +100,10 @@ function riderRide(ride) {
     refundedCents: ride.refundedCents || 0,
     ratingGiven: ride.ratings.byRider,
     unreadMessages: unread(ride, ride.riderId),
+    // Open until the rider answers (also after a trip that ended before the drop-off).
+    safetyCheck: ['in_progress', 'completed'].includes(ride.status) && ride.safetyCheck && ride.safetyCheck.status === 'pending'
+      ? { id: ride.safetyCheck.id, reason: ride.safetyCheck.reason, at: ride.safetyCheck.at, distanceM: ride.safetyCheck.distanceM ?? null }
+      : null,
   };
 }
 
@@ -114,6 +123,9 @@ function driverRide(ride, driverUserId) {
     estEarningsCents: est ?? (offer ? offer.estEarningsCents : null),
     ratingGiven: ride.ratings.byDriver,
     unreadMessages: unread(ride, driverUserId),
+    stopCheck: ride.stopCheck && ride.stopCheck.status === 'pending'
+      ? { id: ride.stopCheck.id, trigger: ride.stopCheck.trigger, at: ride.stopCheck.at, distanceM: ride.stopCheck.distanceM }
+      : null,
     // Drivers see the fare but not the rider's card.
     // Drivers only learn whether to collect cash, never the rider's card.
     payment: { status: ride.payment.status, methodLabel: ride.payment.type === 'cash' ? 'Cash' : null, dueCents: 0, failureReason: null },

@@ -32,6 +32,26 @@ function liveDriveSeconds(a, b) {
   return Math.round((d * ROAD_FACTOR) / CITY_SPEED_MPS);
 }
 
+/** Shortest distance in meters from a point to a route path ([[lat, lng], ...]). */
+function distanceToPath(p, path) {
+  if (!Array.isArray(path) || !path.length) return Infinity;
+  // Flat projection around the point: accurate to a few meters over city distances.
+  const kx = 111320 * Math.cos((p.lat * Math.PI) / 180);
+  const ky = 110540;
+  const xy = (q) => [(q[1] - p.lng) * kx, (q[0] - p.lat) * ky];
+  if (path.length === 1) { const [x, y] = xy(path[0]); return Math.hypot(x, y); }
+  let best = Infinity;
+  for (let i = 1; i < path.length; i++) {
+    const [ax, ay] = xy(path[i - 1]);
+    const [bx, by] = xy(path[i]);
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+
 function validPoint(p) {
   return p && Number.isFinite(p.lat) && Number.isFinite(p.lng)
     && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180;
@@ -231,4 +251,4 @@ async function route(a, b) {
   };
 }
 
-module.exports = { haversine, estimateDriveSeconds, liveDriveSeconds, validPoint, areaFor, route, directions, CITY_SPEED_MPS, ROAD_FACTOR };
+module.exports = { haversine, estimateDriveSeconds, liveDriveSeconds, distanceToPath, validPoint, areaFor, route, directions, CITY_SPEED_MPS, ROAD_FACTOR };

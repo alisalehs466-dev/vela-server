@@ -102,7 +102,7 @@ function sendPush(device, { title, body, rideId, kind }) {
     req.on('error', () => client.close());
     // Same tones as the apps: a ring for ride requests, a chime for everything else.
     const sound = kind === 'offer' ? 'ride_request.wav' : 'notify.wav';
-    req.end(JSON.stringify({ aps: { alert: { title, body }, sound, 'interruption-level': kind === 'offer' ? 'time-sensitive' : 'active' }, rideId, kind }));
+    req.end(JSON.stringify({ aps: { alert: { title, body }, sound, 'interruption-level': kind === 'offer' || kind === 'safety' ? 'time-sensitive' : 'active' }, rideId, kind }));
   } catch (err) {
     console.error('APNs error', err.message);
   }

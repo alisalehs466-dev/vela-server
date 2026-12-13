@@ -221,8 +221,11 @@ function syncPayload(user) {
   if (user.role === 'rider') {
     const active = rides.activeRideForRider(user.id);
     // Show the most recent ride that just ended so the app can show "Ride complete" / rating.
+    // A ride whose "Are you okay?" check is still open stays until the rider answers it.
+    const awaitingAnswer = (r) => r.safetyCheck && r.safetyCheck.status === 'pending';
     const recent = active || db.data.rides
-      .filter((r) => r.riderId === user.id && ['completed', 'canceled', 'no_drivers'].includes(r.status) && Date.now() - Date.parse(r.updatedAt) < 10 * 60_000 && !r.riderDismissed)
+      .filter((r) => r.riderId === user.id && ['completed', 'canceled', 'no_drivers'].includes(r.status)
+        && ((Date.now() - Date.parse(r.updatedAt) < 10 * 60_000 && !r.riderDismissed) || awaitingAnswer(r)))
       .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
     out.ride = recent ? views.riderRide(recent) : null;
     out.outstandingCents = rides.outstandingBalance(user.id);
@@ -442,6 +445,25 @@ route('POST', '/api/rides/:id/dismiss', async ({ user, params }) => {
   db.save();
   bump(user.id);
   return { ok: true };
+});
+
+/** Rider's answer to "Is everything OK?": { answer: "ok" | "help" }. */
+route('POST', '/api/rides/:id/safety-check', async ({ user, params, body }) => {
+  need(user, 'rider');
+  const ride = rideForRider(user, params.id);
+  const check = ride.safetyCheck;
+  if (!check || check.status !== 'pending') return { ride: views.riderRide(ride) };
+  const help = body.answer === 'help';
+  await rides.answerSafetyCheck(ride, help ? 'help' : 'ok');
+  if (help) {
+    const d = db.find('drivers', (x) => x.userId === ride.driverId);
+    openCase(user, {
+      subject: 'Rider asked for help during a trip', category: 'safety', rideId: ride.id, priority: 'urgent',
+      text: `${{ off_route: 'The car went well off its route.', paused: 'The driver paused the trip before the drop-off.', ended_early: 'The driver ended the trip before the drop-off.' }[check.reason] || 'Safety check.'} The rider answered the safety check asking for help.${clean(body.text, 1000) ? ` Rider: “${clean(body.text, 1000)}”` : ''}`,
+      location: d && d.location ? { lat: d.location.lat, lng: d.location.lng } : null,
+    });
+  }
+  return { ride: views.riderRide(ride) };
 });
 
 route('POST', '/api/rides/:id/pay', async ({ user, params, body }) => {
@@ -734,6 +756,31 @@ route('POST', '/api/driver/rides/:id/start', step((u, id) => rides.startTrip(u, 
 route('POST', '/api/driver/rides/:id/complete', step((u, id) => rides.completeTrip(id, 'driver', u)));
 route('POST', '/api/driver/rides/:id/cancel', step((u, id, b) => rides.driverCancel(u, id, b.reason)));
 route('POST', '/api/driver/rides/:id/no-show', step((u, id) => rides.reportNoShow(u, id)));
+route('POST', '/api/driver/rides/:id/pause', step((u, id) => rides.pauseTrip(u, id)));
+route('POST', '/api/driver/rides/:id/resume', step((u, id) => rides.resumeTrip(u, id)));
+
+/** The route Google navigation is following now (start and re-routes): { path: [[lat, lng], ...] }. */
+route('POST', '/api/driver/rides/:id/route', async ({ user, params, body }) => {
+  need(user, 'driver');
+  rides.setNavRoute(user.id, params.id, body.path);
+  return { ok: true };
+});
+
+/** Driver's answer to "Are you okay? What happened?": a reason, resume (if paused), or help. */
+route('POST', '/api/driver/rides/:id/stop-check', async ({ user, params, body }) => {
+  need(user, 'driver');
+  const text = clean(body.text, 1000) || null;
+  const { ride, help } = rides.answerStopCheck(user.id, params.id, { answer: body.answer, reason: body.reason, text });
+  if (help) {
+    const d = db.find('drivers', (x) => x.userId === user.id);
+    openCase(user, {
+      subject: 'Driver asked for help after stopping a trip', category: 'safety', rideId: ride.id, priority: 'urgent',
+      text: `The trip ${ride.stopCheck.trigger === 'paused' ? 'was paused' : 'was ended'} before the drop-off and the driver asked for help.${text ? ` Driver: “${text}”` : ''}`,
+      location: d && d.location ? { lat: d.location.lat, lng: d.location.lng } : null,
+    });
+  }
+  return { ride: views.driverRide(ride, user.id) };
+});
 
 /** Safety report from the driver app: urgent case straight to the dashboard. */
 route('POST', '/api/safety', async ({ user, body }) => {

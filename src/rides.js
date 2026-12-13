@@ -25,6 +25,29 @@ const NO_SHOW_WAIT_S = env('NO_SHOW_WAIT_S', 300);
 const FREE_CANCEL_S = env('FREE_CANCEL_S', 120);
 const MATCH_RADIUS_KM = env('MATCH_RADIUS_KM', 15);
 const PIN_MAX_ATTEMPTS = 5;
+// Safety check during a trip: ask the rider "Are you okay?" when the driver pauses the
+// trip, ends it before the drop-off, or the car goes well off the route it is following.
+// Standing still (red lights, traffic) never triggers it on its own.
+const SAFETY_OFF_ROUTE_M = env('SAFETY_OFF_ROUTE_M', 400);
+const SAFETY_OFF_ROUTE_S = env('SAFETY_OFF_ROUTE_S', 45);
+// Off route needs this many good readings in a row, so one bad GPS fix never counts.
+const SAFETY_OFF_ROUTE_POINTS = 3;
+// Readings vaguer than this (meters) don't count either way.
+const SAFETY_MAX_ACCURACY_M = 60;
+// A reading that implies a faster move than this (m/s, ~250 km/h) is a GPS jump.
+const SAFETY_MAX_SPEED_MPS = 70;
+const SAFETY_ANSWER_S = env('SAFETY_ANSWER_S', 120);
+const SAFETY_COOLDOWN_S = env('SAFETY_COOLDOWN_S', 600);
+// Driver stop check: the driver pauses the trip, or ends it this far from the drop-off.
+const EARLY_END_M = env('EARLY_END_M', 300);
+const STOP_CHECK_ANSWER_S = env('STOP_CHECK_ANSWER_S', 120);
+const STOP_REASONS = {
+  rider_request: 'Rider asked to stop or get out here',
+  traffic: 'Road closed, blocked or heavy traffic',
+  car_problem: 'Problem with the car',
+  rider_problem: 'Problem with the rider',
+  other: 'Something else',
+};
 
 const ACTIVE = ['searching', 'accepted', 'arrived', 'in_progress'];
 const STATUS_LABEL = {
@@ -347,13 +370,112 @@ function completeTrip(rideId, by = 'driver', driverUserId = null) {
   const d = driverRec(ride.driverId);
   if (d) d.tripCount = (d.tripCount || 0) + 1;
   captureFare(ride, fare.totalCents);
-  ride.flags = ride.flags.filter((f) => !['gps_lost', 'driver_unreachable'].includes(f));
+  ride.flags = ride.flags.filter((f) => !['gps_lost', 'driver_unreachable', 'safety_check'].includes(f));
+  if (ride.safetyCheck && ride.safetyCheck.status === 'pending') ride.safetyCheck.status = 'expired';
+  ride.pause = null;
+  // Ended by the driver before reaching the drop-off: keep where the car was, and ask the driver what happened.
+  const leftM = by === 'driver' && d && d.location ? Math.round(geo.haversine(d.location, ride.dropoff)) : 0;
+  if (leftM > EARLY_END_M) {
+    ride.endedEarly = { at: db.now(), distanceM: leftM, location: { lat: d.location.lat, lng: d.location.lng, heading: d.location.heading ?? null, at: d.location.at } };
+    openStopCheck(ride, 'ended_early', leftM);
+  }
   touch(ride, 'completed', by);
   notify(ride.riderId, ride.payment.status === 'failed'
     ? { title: 'Payment failed', body: `We couldn’t charge ${ride.payment.methodLabel} for your ride. Please update your payment method.`, rideId: ride.id, kind: 'payment' }
     : { title: 'Thanks for riding with Vela', body: `You paid ${fmt(fare.totalCents, ride.currency)}. Rate your driver and view the receipt.`, rideId: ride.id, kind: 'ride' });
+  // Sent last, so it's the newest notification on the rider's lock screen.
+  if (ride.endedEarly) openSafetyCheck(ride, 'ended_early', leftM);
   if (by !== 'driver' && ride.driverId) notify(ride.driverId, { title: 'Trip completed by support', body: 'Dispatch ended this trip for you.', rideId: ride.id });
   return ride;
+}
+
+// ---- Driver stop check -------------------------------------------------
+// Triggered by a change of trip status (paused, or ended before the drop-off),
+// never by the car simply standing still, so red lights don't set it off.
+
+function fmtDistance(m, ride) {
+  if (m < 1000) return `${m} m`;
+  return pricing.unitsFor(areaOf(ride)) === 'mi' ? `${(m / 1609.344).toFixed(1)} mi` : `${(m / 1000).toFixed(1)} km`;
+}
+
+/** Asks the driver "Are you okay? What happened?" (shown at once in the driver app). */
+function openStopCheck(ride, trigger, distanceM) {
+  ride.stopCheck = { id: db.id('stp'), trigger, at: db.now(), distanceM, status: 'pending', reason: null, text: null, escalated: false, answeredAt: null };
+  const what = trigger === 'paused' ? 'paused the trip' : 'ended the trip';
+  ride.timeline.push({ status: ride.status, at: db.now(), by: 'driver', note: `Driver ${what} ${fmtDistance(distanceM, ride)} before the drop-off` });
+  notifyStaff({ title: trigger === 'paused' ? 'Trip paused by driver' : 'Trip ended before the drop-off', body: `Driver ${what} ${fmtDistance(distanceM, ride)} from the drop-off on ride ${ride.id.slice(-6)}.`, rideId: ride.id, kind: 'safety' });
+}
+
+function distanceLeft(ride) {
+  const d = driverRec(ride.driverId);
+  return d && d.location ? Math.round(geo.haversine(d.location, ride.dropoff)) : ride.route.distanceM;
+}
+
+function pauseTrip(driverUserId, rideId) {
+  const ride = ownRide(driverUserId, rideId);
+  if (ride.pause) return ride;
+  if (ride.status !== 'in_progress') throw new RideError('You can only pause a trip that has started.');
+  const d = driverRec(driverUserId);
+  ride.pause = { at: db.now(), location: d && d.location ? { lat: d.location.lat, lng: d.location.lng } : null };
+  const leftM = distanceLeft(ride);
+  openStopCheck(ride, 'paused', leftM);
+  openSafetyCheck(ride, 'paused', leftM);
+  return ride;
+}
+
+function resumeTrip(driverUserId, rideId) {
+  const ride = ownRide(driverUserId, rideId);
+  if (!ride.pause) return ride;
+  if (ride.status !== 'in_progress') throw new RideError('This trip has already ended.');
+  ride.pausedS = (ride.pausedS || 0) + Math.round(ago(ride.pause.at));
+  ride.pause = null;
+  if (ride.stopCheck && ride.stopCheck.status === 'pending' && ride.stopCheck.trigger === 'paused') {
+    ride.stopCheck.status = 'resumed';
+    ride.stopCheck.answeredAt = db.now();
+  }
+  // The car stood still on purpose: don't count the pause as a long stop.
+  ride.watch = {};
+  ride.timeline.push({ status: ride.status, at: db.now(), by: 'driver', note: 'Driver resumed the trip' });
+  touch(ride, null);
+  notify(ride.riderId, { title: 'Your trip has resumed', body: `Heading to ${ride.dropoff.name || ride.dropoff.address}.`, rideId: ride.id, kind: 'ride' });
+  return ride;
+}
+
+/**
+ * The driver's answer: { answer: "reason", reason, text } | { answer: "resume" } | { answer: "help", text }.
+ * Returns the ride and whether help was asked for (the caller opens the urgent case).
+ */
+function answerStopCheck(driverUserId, rideId, { answer, reason, text }) {
+  const ride = ownRide(driverUserId, rideId);
+  const check = ride.stopCheck;
+  if (!check || check.status !== 'pending') return { ride, help: false };
+  if (answer === 'resume') {
+    if (!ride.pause) throw new RideError('This trip has already ended.');
+    resumeTrip(driverUserId, rideId);
+    return { ride, help: false };
+  }
+  const help = answer === 'help';
+  if (!help && !STOP_REASONS[reason]) throw new RideError('Choose what happened.', 422);
+  check.status = help ? 'help' : 'answered';
+  check.reason = help ? null : reason;
+  check.text = text || null;
+  check.answeredAt = db.now();
+  ride.timeline.push({ status: ride.status, at: db.now(), by: 'driver', note: help ? 'Driver asked for help' : `Driver: ${STOP_REASONS[reason]}${text ? ` (“${text}”)` : ''}` });
+  if (!help && reason !== 'rider_request' && reason !== 'traffic') {
+    notifyStaff({ title: 'Driver reported a problem', body: `${STOP_REASONS[reason]} on ride ${ride.id.slice(-6)}.`, rideId: ride.id, kind: 'safety' });
+  }
+  touch(ride, null);
+  return { ride, help };
+}
+
+/** No answer from the driver: the team takes over. Runs from tick() for any ride, ended or not. */
+function watchStopCheck(ride) {
+  const check = ride.stopCheck;
+  if (!check || check.status !== 'pending' || check.escalated || ago(check.at) < STOP_CHECK_ANSWER_S) return;
+  check.escalated = true;
+  ride.timeline.push({ status: ride.status, at: db.now(), by: 'system', note: 'Driver didn’t answer “Are you okay?”' });
+  notifyStaff({ title: '🚨 Driver didn’t answer the safety check', body: `The trip on ride ${ride.id.slice(-6)} stopped before the drop-off and the driver hasn’t answered for ${Math.round(STOP_CHECK_ANSWER_S / 60)} min. Please contact them and the rider.`, rideId: ride.id, kind: 'safety' });
+  touch(ride, null);
 }
 
 // ---- Payments for a ride -----------------------------------------------
@@ -661,6 +783,7 @@ function recordLocation(driverUserId, points) {
     }
     d.location = { lat: p.lat, lng: p.lng, heading: p.heading ?? null, speed: p.speed ?? null, at: p.at };
     if (ride && Number.isFinite(p.etaS)) ride.driverEta = { s: p.etaS, at: p.at, status: ride.status };
+    if (ride) trackRoute(ride, p);
   }
   if (ride) {
     ride.flags = ride.flags.filter((f) => f !== 'gps_lost' && f !== 'driver_unreachable');
@@ -695,6 +818,8 @@ let lastExpiryCheck = 0;
 function tick() {
   for (const ride of db.data.rides) {
     if (ride.status === 'searching') dispatch(ride);
+    watchStopCheck(ride);
+    watchSafetyCheck(ride);
     if (!['accepted', 'arrived', 'in_progress'].includes(ride.status)) continue;
     const d = driverRec(ride.driverId);
     if (!d) continue;
@@ -716,6 +841,7 @@ function tick() {
       ride.flags = [...flags];
       touch(ride);
     }
+    watchTrip(ride, d);
   }
   // Drivers who closed the app without going offline.
   for (const d of db.data.drivers) {
@@ -729,6 +855,146 @@ function tick() {
     lastExpiryCheck = Date.now();
     checkDocumentExpiry();
   }
+}
+
+// ---- Safety check -------------------------------------------------------
+
+const SAFETY_TEXT = {
+  off_route: {
+    title: 'Are you okay?',
+    rider: 'Your car has gone well off its route. Are you okay?',
+    staff: 'Car is far off its route',
+    timeline: 'Safety check: car went off its route',
+  },
+  paused: {
+    title: 'Your trip is paused',
+    rider: 'Your driver paused the trip before your destination. Are you okay?',
+    staff: 'Driver paused the trip',
+    timeline: 'Safety check: driver paused the trip',
+  },
+  ended_early: {
+    title: 'Your trip ended before the destination',
+    rider: 'Your driver ended the trip before your destination. Are you okay?',
+    staff: 'Driver ended the trip before the drop-off',
+    timeline: 'Safety check: trip ended before the drop-off',
+  },
+};
+
+/**
+ * Asks the rider "Are you okay?" (a pop-up in the app, a push notification in the background).
+ * A new check replaces one that is still open, so the rider only ever answers the latest event.
+ */
+function openSafetyCheck(ride, reason, distanceM = null) {
+  if (ride.safetyCheck && ride.safetyCheck.status === 'pending') ride.safetyCheck.status = 'replaced';
+  ride.safetyCheck = { id: db.id('chk'), reason, at: db.now(), distanceM, status: 'pending', escalated: false, answeredAt: null };
+  if (!ride.flags.includes('safety_check')) ride.flags.push('safety_check');
+  ride.timeline.push({ status: ride.status, at: db.now(), by: 'system', note: SAFETY_TEXT[reason].timeline });
+  const where = ride.dropoff.name || ride.dropoff.address;
+  const body = distanceM != null && reason !== 'off_route'
+    ? `${SAFETY_TEXT[reason].rider.replace('before your destination', `${fmtDistance(distanceM, ride)} before ${where}`)}`
+    : SAFETY_TEXT[reason].rider;
+  notify(ride.riderId, { title: SAFETY_TEXT[reason].title, body, rideId: ride.id, kind: 'safety' });
+  // Pauses and early ends already alert the team through the driver's stop check.
+  if (reason === 'off_route') notifyStaff({ title: 'Safety check sent to rider', body: `${SAFETY_TEXT[reason].staff} on ride ${ride.id.slice(-6)}.`, rideId: ride.id, kind: 'safety' });
+  touch(ride, null);
+}
+
+/** Meters from `p` to the route the car is following: the booked route, or the driver's current navigation route. */
+function distanceOffRoute(ride, p) {
+  let best = geo.distanceToPath(p, ride.route.path);
+  // The driver's navigation re-routed (traffic, closed road): that is the route now too.
+  if (ride.navRoute && ride.navRoute.status === ride.status) best = Math.min(best, geo.distanceToPath(p, ride.navRoute.path));
+  return best;
+}
+
+/**
+ * Called for every GPS reading during a trip. Counts consecutive readings far from the route;
+ * vague readings and impossible jumps are skipped, so one bad fix never counts as "off route".
+ */
+function trackRoute(ride, p) {
+  if (ride.status !== 'in_progress' || ride.pause) return;
+  if (p.accuracy != null && p.accuracy > SAFETY_MAX_ACCURACY_M) return;
+  const w = ride.watch || (ride.watch = {});
+  if (w.last) {
+    const dt = (ms(p.at) - ms(w.last.at)) / 1000;
+    const jump = dt > 0 && dt < 30 && geo.haversine(w.last, p) / dt > SAFETY_MAX_SPEED_MPS;
+    // Skip a jump, unless the car keeps reporting from there (then it's real).
+    if (jump && (w.skipped || 0) < 3) { w.skipped = (w.skipped || 0) + 1; return; }
+  }
+  w.skipped = 0;
+  w.last = { lat: p.lat, lng: p.lng, at: p.at };
+  if (distanceOffRoute(ride, p) > SAFETY_OFF_ROUTE_M) {
+    w.offSince = w.offSince || p.at;
+    w.offCount = (w.offCount || 0) + 1;
+  } else {
+    w.offSince = null;
+    w.offCount = 0;
+  }
+}
+
+/** No answer from the rider: the team takes over. Runs from tick() for any ride, ended or not. */
+function watchSafetyCheck(ride) {
+  const check = ride.safetyCheck;
+  if (!check || check.status !== 'pending' || check.escalated || ago(check.at) <= SAFETY_ANSWER_S) return;
+  check.escalated = true;
+  ride.timeline.push({ status: ride.status, at: db.now(), by: 'system', note: 'Safety check not answered by the rider' });
+  notifyStaff({ title: '🚨 Safety check not answered', body: `${(SAFETY_TEXT[check.reason] || SAFETY_TEXT.off_route).staff} on ride ${ride.id.slice(-6)} and the rider hasn’t answered for ${Math.round(SAFETY_ANSWER_S / 60)} min. Please contact them.`, rideId: ride.id, kind: 'safety' });
+  touch(ride, null);
+}
+
+/** Watches a trip in progress and asks the rider if they're okay when the car stays well off its route. */
+function watchTrip(ride, d) {
+  if (ride.status !== 'in_progress' || ride.pause || !d.location || ride.flags.includes('gps_lost')) return;
+  const w = ride.watch || {};
+  const check = ride.safetyCheck;
+  if (check && check.status === 'pending') return;
+  if (check && check.reason === 'off_route' && ago(check.answeredAt || check.at) < SAFETY_COOLDOWN_S) return;
+  if (!w.offSince || (w.offCount || 0) < SAFETY_OFF_ROUTE_POINTS || ago(w.offSince) < SAFETY_OFF_ROUTE_S) return;
+  // Close to the drop-off the driver may be looking for a place to stop.
+  if (geo.haversine(d.location, ride.dropoff) < 300) return;
+  openSafetyCheck(ride, 'off_route');
+}
+
+/**
+ * The route the driver's navigation is following right now (sent when it starts and when it
+ * re-routes). The rider's map draws this same route, and the off-route check accepts it.
+ * Only kept if it ends at the stop the car is heading to, so it can't hide a detour elsewhere.
+ */
+function setNavRoute(driverUserId, rideId, path) {
+  const ride = ownRide(driverUserId, rideId);
+  if (!['accepted', 'in_progress'].includes(ride.status) || !Array.isArray(path)) return ride;
+  const pts = path.slice(0, 1000)
+    .map((q) => (Array.isArray(q) ? [Number(q[0]), Number(q[1])] : null))
+    .filter((q) => q && geo.validPoint({ lat: q[0], lng: q[1] }));
+  if (pts.length < 2) return ride;
+  const end = pts[pts.length - 1];
+  const target = ride.status === 'accepted' ? ride.pickup : ride.dropoff;
+  if (geo.haversine({ lat: end[0], lng: end[1] }, target) > 400) return ride;
+  ride.navRoute = { path: pts, at: db.now(), status: ride.status };
+  touch(ride, null);
+  return ride;
+}
+
+/** The rider's answer to a safety check: "ok" or "help". Returns the ride. */
+async function answerSafetyCheck(ride, answer) {
+  const check = ride.safetyCheck;
+  if (!check || check.status !== 'pending') return ride;
+  check.status = answer === 'help' ? 'help' : 'ok';
+  check.answeredAt = db.now();
+  ride.flags = ride.flags.filter((f) => f !== 'safety_check');
+  ride.timeline.push({ status: ride.status, at: db.now(), by: 'rider', note: check.status === 'ok' ? 'Rider confirmed everything is OK' : 'Rider asked for help' });
+  ride.watch = {};
+  touch(ride, null);
+  // Rider is fine with the detour: follow the driver's new way from now on.
+  const d = ride.driverId && driverRec(ride.driverId);
+  if (check.status === 'ok' && check.reason === 'off_route' && d && d.location && ride.status === 'in_progress') {
+    try {
+      const r = await geo.route(d.location, ride.dropoff);
+      ride.route = { ...ride.route, path: r.path };
+      touch(ride, null);
+    } catch (_) { /* keep the old line */ }
+  }
+  return ride;
 }
 
 /** Takes drivers with expired documents offline and warns before expiry. */
@@ -767,5 +1033,5 @@ module.exports = {
   onlineBlockers, documentsExpired, eligibleDrivers, nearestEtaFor,
   requestRide, dispatch, driverAccept, driverDecline, markArrived, verifyPin, startTrip, completeTrip,
   payOutstanding, cancelFeeFor, changeRide, riderCancel, driverCancel, reportNoShow, intervene,
-  recordLocation, liveEta, tick, checkDocumentExpiry, fmt,
+  recordLocation, liveEta, tick, answerSafetyCheck, setNavRoute, pauseTrip, resumeTrip, answerStopCheck, STOP_REASONS, checkDocumentExpiry, fmt,
 };

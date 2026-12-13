@@ -270,7 +270,7 @@ setInterval(() => { $('#clock').textContent = new Date().toLocaleTimeString([], 
 
 const RIDE_CHIP = { searching: 'info', accepted: 'info', arrived: 'info', in_progress: 'info', completed: 'good', canceled: '', no_drivers: 'warn' };
 const rideChip = (r) => `<span class="chip ${RIDE_CHIP[r.status] || ''}">${esc(r.statusLabel || r.status)}</span>`;
-const FLAG = { gps_lost: ['bad', 'GPS lost'], driver_unreachable: ['bad', 'Driver offline'], payment_failed: ['bad', 'Payment failed'], unassigned: ['warn', 'Unassigned'] };
+const FLAG = { gps_lost: ['bad', 'GPS lost'], driver_unreachable: ['bad', 'Driver offline'], payment_failed: ['bad', 'Payment failed'], unassigned: ['warn', 'Unassigned'], safety_check: ['bad', 'Safety check'] };
 const flagChips = (flags = []) => flags.map((f) => `<span class="chip ${(FLAG[f] || [])[0] || 'warn'}">${esc((FLAG[f] || [])[1] || f)}</span>`).join(' ');
 const statusChip = (s) => {
   const cls = { active: 'good', approved: 'good', paid: 'good', succeeded: 'good', resolved: 'good', pending_review: 'warn', pending: 'warn', processing: 'warn', applying: '', open: 'warn', in_progress: 'info', suspended: 'bad', rejected: 'bad', failed: 'bad', deactivated: '', deleted: '', expired: 'bad', urgent: 'bad', voided: '', authorized: 'info', missing: '' }[s] ?? '';
