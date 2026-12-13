@@ -1,9 +1,8 @@
 'use strict';
 // Distances, service-area lookup, and road routing.
-// Routing uses an OSRM server (ROUTING_URL, default: the public OSRM demo,
-// which is for testing only — run your own OSRM or use a paid provider in
-// production). If routing is slow or down, we fall back to a straight-line
-// estimate so quotes never block.
+// Routing uses Google Maps when GOOGLE_MAPS_KEY is set, otherwise an OSRM server
+// (ROUTING_URL, default: the public OSRM demo, for testing only). If routing is
+// slow or down, we fall back to a straight-line estimate so quotes never block.
 
 const db = require('./db');
 
@@ -75,18 +74,101 @@ function simplify(points, max = 300) {
   return out;
 }
 
+// ---- Google Maps (Routes API) ----------------------------------------------
+// With GOOGLE_MAPS_KEY set, routes and turn-by-turn directions come from Google
+// (best street data in Djibouti, Ethiopia and Somalia). Without it, or if Google
+// fails, we use OSRM, then a straight-line estimate, so quotes never block.
+
+const GOOGLE_MAPS_KEY = process.env.GOOGLE_MAPS_KEY || '';
+// Languages Google writes directions in for us; for others the app builds them itself.
+const GOOGLE_LANGS = new Set(['en', 'fr', 'es', 'ar']);
+
+async function googleRoute(a, b, { steps = false, lang = 'en' } = {}) {
+  if (!GOOGLE_MAPS_KEY) return null;
+  const fields = ['routes.distanceMeters', 'routes.duration', 'routes.polyline.encodedPolyline'];
+  if (steps) fields.push('routes.legs.steps.navigationInstruction', 'routes.legs.steps.polyline.encodedPolyline', 'routes.legs.steps.distanceMeters');
+  const body = {
+    origin: { location: { latLng: { latitude: a.lat, longitude: a.lng } } },
+    destination: { location: { latLng: { latitude: b.lat, longitude: b.lng } } },
+    travelMode: 'DRIVE',
+    ...(GOOGLE_LANGS.has(lang) ? { languageCode: lang } : {}),
+  };
+  try {
+    const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': GOOGLE_MAPS_KEY, 'X-Goog-FieldMask': fields.join(',') },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(ROUTING_TIMEOUT_MS),
+    });
+    const j = await res.json();
+    if (!res.ok) { console.error('Google Routes', res.status, j.error && j.error.status); return null; }
+    return (j.routes && j.routes[0]) || null;
+  } catch (err) {
+    console.error('Google Routes error', err.message);
+    return null;
+  }
+}
+
+/** Google maneuver (e.g. TURN_SLIGHT_LEFT) → the OSRM-style type and modifier the apps understand. */
+function fromGoogleManeuver(m = '') {
+  const side = m.includes('LEFT') ? 'left' : m.includes('RIGHT') ? 'right' : null;
+  if (m === 'DEPART') return { type: 'depart', modifier: null };
+  if (m.startsWith('ROUNDABOUT')) return { type: 'roundabout', modifier: side };
+  if (m.startsWith('UTURN')) return { type: 'turn', modifier: 'uturn' };
+  if (m.startsWith('RAMP')) return { type: 'on ramp', modifier: side };
+  if (m.startsWith('FORK')) return { type: 'fork', modifier: side };
+  if (m === 'MERGE') return { type: 'merge', modifier: null };
+  if (m === 'NAME_CHANGE' || m === 'STRAIGHT') return { type: 'continue', modifier: 'straight' };
+  if (m.includes('SLIGHT')) return { type: 'turn', modifier: `slight ${side}` };
+  if (m.includes('SHARP')) return { type: 'turn', modifier: `sharp ${side}` };
+  if (side) return { type: 'turn', modifier: side };
+  return { type: 'continue', modifier: 'straight' };
+}
+
+const parseSeconds = (d) => Math.round(parseFloat(String(d || '0').replace('s', '')) || 0);
+
 // ---- Turn-by-turn directions for the apps --------------------------------
 // Apple Maps has no driving directions in Djibouti, Ethiopia or Somalia, so the
 // apps ask us. Answers are cached briefly: many requests repeat (reroutes,
-// rider and driver following the same trip).
+// rider and driver following the same trip), and it keeps the Google bill low.
 
 const directionsCache = new Map();
 
-async function directions(a, b) {
-  const key = [a.lat, a.lng, b.lat, b.lng].map((n) => n.toFixed(4)).join(',');
+async function directions(a, b, lang = 'en') {
+  const key = [a.lat, a.lng, b.lat, b.lng].map((n) => n.toFixed(4)).join(',') + '|' + lang;
   const hit = directionsCache.get(key);
   if (hit && Date.now() - hit.at < 10 * 60_000) return hit.value;
   if (process.env.ROUTING_DISABLED === '1') return null;
+  const value = (await googleDirections(a, b, lang)) || (await osrmDirections(a, b));
+  if (value) {
+    directionsCache.set(key, { at: Date.now(), value });
+    if (directionsCache.size > 2000) directionsCache.delete(directionsCache.keys().next().value);
+  }
+  return value;
+}
+
+async function googleDirections(a, b, lang) {
+  const r = await googleRoute(a, b, { steps: true, lang });
+  if (!r || !r.legs) return null;
+  const path = [];
+  const steps = [];
+  for (const leg of r.legs) {
+    for (const s of leg.steps || []) {
+      const at = Math.max(0, path.length - 1);
+      const pts = s.polyline ? decodePolyline(s.polyline.encodedPolyline) : [];
+      if (path.length) pts.shift();
+      path.push(...pts);
+      const nav = s.navigationInstruction || {};
+      // Google's sentence is already in the rider's language; the street name is inside it.
+      steps.push({ ...fromGoogleManeuver(nav.maneuver), name: null, exit: null, at, distanceM: s.distanceMeters || 0, text: nav.instructions || null });
+    }
+  }
+  if (path.length < 2) return null;
+  steps.push({ type: 'arrive', modifier: null, name: null, exit: null, at: path.length - 1, distanceM: 0, text: null });
+  return { distanceM: r.distanceMeters || 0, durationS: parseSeconds(r.duration), path, steps, source: 'google' };
+}
+
+async function osrmDirections(a, b) {
   try {
     const url = `${ROUTING_URL}/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=polyline&steps=true`;
     const res = await fetch(url, { signal: AbortSignal.timeout(ROUTING_TIMEOUT_MS) });
@@ -114,10 +196,7 @@ async function directions(a, b) {
         });
       }
     }
-    const value = { distanceM: Math.round(r.distance), durationS: Math.round(r.duration), path, steps, source: 'osrm' };
-    directionsCache.set(key, { at: Date.now(), value });
-    if (directionsCache.size > 2000) directionsCache.delete(directionsCache.keys().next().value);
-    return value;
+    return { distanceM: Math.round(r.distance), durationS: Math.round(r.duration), path, steps, source: 'osrm' };
   } catch (_) {
     return null;
   }
@@ -125,6 +204,10 @@ async function directions(a, b) {
 
 async function route(a, b) {
   if (process.env.ROUTING_DISABLED !== '1') {
+    const g = await googleRoute(a, b);
+    if (g && g.polyline) {
+      return { distanceM: g.distanceMeters || 0, durationS: parseSeconds(g.duration), path: simplify(decodePolyline(g.polyline.encodedPolyline)), source: 'google' };
+    }
     try {
       const url = `${ROUTING_URL}/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=polyline`;
       const res = await fetch(url, { signal: AbortSignal.timeout(ROUTING_TIMEOUT_MS) });

@@ -269,7 +269,8 @@ route('GET', '/api/directions', async ({ user, query }) => {
   const to = { lat: tLat, lng: tLng };
   if (!geo.validPoint(from) || !geo.validPoint(to)) throw new HttpError(422, 'Invalid points.');
   if (geo.haversine(from, to) > 300_000) throw new HttpError(422, 'Too far for directions.');
-  const d = await geo.directions(from, to);
+  const lang = /^[a-z]{2}$/.test(String(query.lang || '')) ? query.lang : 'en';
+  const d = await geo.directions(from, to, lang);
   if (!d) throw new HttpError(503, 'Directions are unavailable right now.');
   return d;
 });
