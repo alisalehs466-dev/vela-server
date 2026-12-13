@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const db = require('./db');
 const auth = require('./auth');
 const geo = require('./geo');
+const places = require('./places');
 const pricing = require('./pricing');
 const payments = require('./payments');
 const rides = require('./rides');
@@ -273,6 +274,39 @@ route('GET', '/api/directions', async ({ user, query }) => {
   const d = await geo.directions(from, to, lang);
   if (!d) throw new HttpError(503, 'Directions are unavailable right now.');
   return d;
+});
+
+// Place search (Google Places). Each user gets up to 120 searches a minute, which
+// covers fast typing but stops runaway use of the paid Google key.
+const searchCounts = new Map();
+function searchLimit(user) {
+  const now = Date.now();
+  const c = searchCounts.get(user.id);
+  if (!c || now - c.start > 60_000) { searchCounts.set(user.id, { start: now, n: 1 }); return; }
+  if (++c.n > 120) throw new HttpError(429, 'Too many searches. Wait a moment and try again.');
+}
+
+route('GET', '/api/places/autocomplete', async ({ user, query }) => {
+  need(user);
+  if (!places.enabled()) throw new HttpError(503, 'Place search is unavailable.');
+  searchLimit(user);
+  const q = clean(query.q, 120);
+  if (q.length < 2) return { results: [] };
+  const near = { lat: Number(query.lat), lng: Number(query.lng) };
+  const lang = /^[a-z]{2}$/.test(String(query.lang || '')) ? query.lang : 'en';
+  const results = await places.autocomplete(q, geo.validPoint(near) ? near : null, lang, clean(query.session, 64));
+  if (!results) throw new HttpError(503, 'Place search is unavailable right now.');
+  return { results };
+});
+
+route('GET', '/api/places/details', async ({ user, query }) => {
+  need(user);
+  if (!places.enabled()) throw new HttpError(503, 'Place search is unavailable.');
+  searchLimit(user);
+  const lang = /^[a-z]{2}$/.test(String(query.lang || '')) ? query.lang : 'en';
+  const place = await places.details(String(query.id || ''), lang, clean(query.session, 64));
+  if (!place) throw new HttpError(404, 'Couldn’t find that place.');
+  return { place };
 });
 
 route('GET', '/api/drivers/nearby', async ({ query }) => {
