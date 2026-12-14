@@ -95,9 +95,17 @@ const fares = (go, comfort, xl) => {
 };
 
 //                 [base, per km, per min, minimum, booking fee, cancel fee]
+// Djibouti: a 9.6 km, 26 min Vela Go trip comes to about 1,100 DJF with service fee and VAT.
+const DJIBOUTI_FARES = fares([150, 60, 7, 300, 100, 300], [250, 80, 9, 450, 100, 400], [300, 95, 11, 550, 100, 500]);
+
+// One-time price changes for areas that already exist on a running server (each runs once).
+const FARE_UPDATES = [
+  { id: 'dj-2026-12-14', areaId: 'area_dj', fares: DJIBOUTI_FARES },
+];
+
 const COUNTRY_AREAS = [
   { id: 'area_dj', name: 'Djibouti', center: { lat: 11.5890, lng: 43.1450 }, radiusKm: 120, currency: 'DJF', taxPct: 10, taxName: 'VAT',
-    fares: fares([300, 100, 10, 500, 100, 300], [400, 130, 15, 700, 100, 400], [500, 160, 18, 900, 100, 500]) },
+    fares: DJIBOUTI_FARES },
   { id: 'area_et', name: 'Ethiopia', center: { lat: 9.1500, lng: 40.4900 }, radiusKm: 700, currency: 'ETB', roundToCents: 100, taxPct: 15, taxName: 'VAT',
     fares: fares([70, 20, 2, 150, 15, 50], [90, 26, 3, 200, 15, 70], [120, 32, 3.5, 250, 15, 90]) },
   { id: 'area_so_south', name: 'Somalia (Mogadishu)', center: { lat: 2.6000, lng: 45.6000 }, radiusKm: 300, currency: 'USD', roundToCents: 25, taxPct: 0, taxName: 'Tax',
@@ -122,6 +130,14 @@ function addCountryAreas() {
     for (const [k, v] of Object.entries(a)) {
       if (existing[k] === undefined) { existing[k] = v; changed = true; }
     }
+  }
+  const applied = db.data.meta.fareUpdates || (db.data.meta.fareUpdates = []);
+  for (const u of FARE_UPDATES) {
+    const area = db.byId('serviceAreas', u.areaId);
+    if (!area || applied.includes(u.id)) continue;
+    area.fares = { ...area.fares, ...structuredClone(u.fares) };
+    applied.push(u.id);
+    changed = true;
   }
   // The wide pilot area is priced for the US, so it shows miles.
   const pilot = db.byId('serviceAreas', 'area_sf');
