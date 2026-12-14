@@ -145,4 +145,39 @@ function addCountryAreas() {
   if (changed) db.saveNow();
 }
 
-module.exports = { seed, addCountryAreas, DEMO_PASSWORD };
+
+// ---- App Review --------------------------------------------------------
+// Accounts for Apple's App Review team, created once on every server (production too).
+// Only password hashes are stored here; the passwords are given to Apple in the review notes.
+// The driver is approved with an approved car, so the reviewer can go online and take a test ride.
+const REVIEW_RIDER = { id: 'usr_review_rider', name: 'App Review Rider', email: 'review.rider@vela-sas.com', phone: '+253 77 00 00 01',
+  passwordHash: 'scrypt$5b0f51cf3813c05de5916974beeb70e5$1a2d0dc004eaff25503929b691e2e9afb6190a61a04859ab5f1ca94a6e21a66d2381f6acd0c88ae4c36eb9751a5a2af8c4b87c39a43e0ac0dc359b4f4c9d536e' };
+const REVIEW_DRIVER = { id: 'usr_review_driver', name: 'App Review Driver', email: 'review.driver@vela-sas.com', phone: '+253 77 00 00 02',
+  passwordHash: 'scrypt$49f0d71be3f217687bfea22fd36bff6d$b0fa4aec47c9ef9558f99caecad3017f0eb0d16f98418c7f4d3426094381078907387dc38b2ce54a09274c0ea5e66fdc645edd12b883036e6fa52cef0473c2c6' };
+
+function addReviewAccounts() {
+  const now = db.now();
+  let changed = false;
+  for (const u of [REVIEW_RIDER, REVIEW_DRIVER]) {
+    if (db.byId('users', u.id) || db.data.users.some((x) => x.email === u.email)) continue;
+    db.data.users.push({ ...u, role: u === REVIEW_DRIVER ? 'driver' : 'rider', status: 'active', ratingSum: 0, ratingCount: 0, photoKey: null, createdAt: now });
+    changed = true;
+  }
+  if (db.byId('users', REVIEW_DRIVER.id) && !db.data.drivers.some((d) => d.userId === REVIEW_DRIVER.id)) {
+    const vehicle = { id: 'veh_review', driverId: REVIEW_DRIVER.id, make: 'Toyota', model: 'Corolla', year: 2021, color: 'White', plate: 'REVIEW1', seats: 4,
+      status: 'approved', rideOptionIds: ['opt_go', 'opt_comfort'], createdAt: now };
+    if (!db.byId('vehicles', vehicle.id)) db.data.vehicles.push(vehicle);
+    const doc = (type, label, expiresOn) => ({ id: db.id('doc'), type, label, fileKey: null, status: 'approved', note: 'App Review account', expiresOn, uploadedAt: now, reviewedBy: 'system', reviewedAt: now });
+    db.data.drivers.push({
+      userId: REVIEW_DRIVER.id, status: 'approved', online: false, vehicleId: vehicle.id,
+      license: { number: 'REVIEW-0001', region: 'DJ', expiresOn: '2030-12-31' },
+      insurance: { provider: 'App Review', policyNumber: 'REVIEW-0001', expiresOn: '2030-12-31' },
+      documents: [doc('identity', 'Identity photo', null), doc('license', 'Driver’s license', '2030-12-31'), doc('insurance', 'Insurance certificate', '2030-12-31')],
+      location: null, lastSeenAt: now, tripCount: 0, submittedAt: now, approvedAt: now, createdAt: now,
+    });
+    changed = true;
+  }
+  if (changed) db.saveNow();
+}
+
+module.exports = { seed, addCountryAreas, addReviewAccounts, DEMO_PASSWORD };
