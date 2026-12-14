@@ -79,16 +79,16 @@ function renderLogin() {
       <p class="small"><a href="#" data-act="restartLogin">Start over</a></p>`;
   } else if (s.step === 'password') {
     body = `
-      <p>Choose a new password (at least 12 characters) to replace your temporary one.</p>
+      <p>Choose a new password (at least 10 characters) to replace your temporary one.</p>
       <form data-form="newPassword">
-        <label>New password<input name="next" type="password" minlength="12" autocomplete="new-password" required autofocus></label>
+        <label>New password<input name="next" type="password" minlength="10" autocomplete="new-password" required autofocus></label>
         <button class="btn primary block">Save password</button>
       </form>`;
   } else {
     body = `
       <p>Staff sign-in.</p>
       <form data-form="login">
-        <label>Email<input name="email" type="email" autocomplete="username" required autofocus></label>
+        <label>Email or username<input name="email" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus></label>
         <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
         <button class="btn primary block">Continue</button>
       </form>`;

@@ -59,7 +59,8 @@ route('POST', '/api/admin/login', async ({ body, req }) => {
   const email = clean(body.email).toLowerCase();
   const key = `admin|${email}|${clientIp(req)}`;
   throttle(key);
-  const user = db.find('users', (u) => u.role === 'admin' && u.email === email);
+  // Staff sign in with their email or, if they set one, their username.
+  const user = db.find('users', (u) => u.role === 'admin' && (u.email === email || (u.username && u.username === email)));
   if (!user || user.status !== 'active' || !auth.checkPassword(body.password, user.passwordHash)) {
     recordFailure(key);
     throw new HttpError(401, 'Email or password is incorrect.');
@@ -106,12 +107,26 @@ route('POST', '/api/admin/mfa', async ({ body, req }) => {
   return { token, staff: staffView(user), mustChangePassword: !!user.mustChangePassword };
 });
 
+/** Staff choose a username to sign in with instead of their email. Needs the current password. */
+route('POST', '/api/admin/username', async (ctx) => {
+  const user = staff(ctx);
+  const { body } = ctx;
+  if (!auth.checkPassword(body.current, user.passwordHash)) throw new HttpError(401, 'Current password is incorrect.');
+  const username = clean(body.username, 30).toLowerCase();
+  if (!/^[a-z0-9._-]{3,30}$/.test(username)) throw new HttpError(422, 'Use 3–30 letters, numbers, dots, dashes or underscores.');
+  if (db.find('users', (u) => u.id !== user.id && (u.email === username || u.username === username))) throw new HttpError(409, 'That username is already in use.');
+  user.username = username;
+  db.save();
+  audit(ctx, 'staff.username_changed', 'staff', user.id, { username });
+  return { ok: true, username };
+});
+
 route('POST', '/api/admin/password', async (ctx) => {
   const user = staff(ctx);
   const { body } = ctx;
   if (!auth.checkPassword(body.current, user.passwordHash)) throw new HttpError(401, 'Current password is incorrect.');
-  // With the 6-digit code required at sign-in, a shorter password is acceptable; without it, require 12+.
-  const min = settings().requireMfa ? 6 : 12;
+  // With the 6-digit code required at sign-in, a shorter password is acceptable; without it, require 10+.
+  const min = settings().requireMfa ? 6 : 10;
   if (String(body.next || '').length < min) throw new HttpError(422, `Use at least ${min} characters.`);
   user.passwordHash = auth.hashPassword(body.next);
   user.mustChangePassword = false;
