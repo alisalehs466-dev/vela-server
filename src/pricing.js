@@ -1,7 +1,10 @@
 'use strict';
 // Fares. All money is in integer cents.
 //
-// fare = max(minimum, base + perKm × km + perMin × minutes) × area surge + booking fee
+// trip fare   = max(minimum, base + perKm × km + perMin × minutes) × area surge
+// service fee = the option's booking fee (all of it goes to Vela)
+// tax         = area tax rate × (trip fare + service fee), paid to the government
+// total       = trip fare + service fee + tax
 // The rider is shown this upfront price and charged it, unless the trip ends up
 // much longer than quoted (see finalFare).
 
@@ -51,7 +54,9 @@ function fareFor(option, area, distanceM, durationS) {
   const surge = area ? Number(area.surgeMultiplier || 1) : 1;
   const surgeAmount = round((subtotal + minimumTopUp) * (surge - 1));
   const bookingFee = p.bookingFeeCents;
-  const total = subtotal + minimumTopUp + surgeAmount + bookingFee;
+  const tax = taxFor(area);
+  const taxCents = tax.pct ? round((subtotal + minimumTopUp + surgeAmount + bookingFee) * tax.pct / 100) : 0;
+  const total = subtotal + minimumTopUp + surgeAmount + bookingFee + taxCents;
   // Prices are always set per km; areas using miles just show the distance in miles.
   const distLabel = unitsFor(area) === 'mi' ? `${(km / 1.609344).toFixed(1)} mi` : `${km.toFixed(1)} km`;
   const lines = [
@@ -61,15 +66,25 @@ function fareFor(option, area, distanceM, durationS) {
   ];
   if (minimumTopUp) lines.push({ label: 'Minimum fare adjustment', cents: minimumTopUp });
   if (surgeAmount) lines.push({ label: `Busy-time pricing (×${surge})`, cents: surgeAmount });
-  lines.push({ label: 'Booking fee', cents: bookingFee });
-  return { totalCents: total, lines, surge, bookingFeeCents: bookingFee };
+  lines.push({ label: 'Service fee', cents: bookingFee });
+  if (taxCents) lines.push({ label: `${tax.name} (${tax.pct}%)`, cents: taxCents });
+  return { totalCents: total, lines, surge, bookingFeeCents: bookingFee, taxCents };
 }
 
-/** Driver share: everything except the booking fee, minus the platform commission. */
-function splitEarnings(option, fareCents, bookingFeeCents, step = 1) {
-  const shareable = Math.max(0, fareCents - bookingFeeCents);
+/** Government tax charged in an area: `taxPct` (0 = none) under the name riders see, e.g. "VAT". */
+function taxFor(area) {
+  const pct = Number(area && area.taxPct) || 0;
+  return { pct, name: (area && area.taxName) || 'Tax' };
+}
+
+/**
+ * Driver share: the trip fare (no service fee, no tax) minus the platform commission.
+ * Tax is kept apart (`taxCents`) because it belongs to the government, not Vela.
+ */
+function splitEarnings(option, fareCents, bookingFeeCents, step = 1, taxCents = 0) {
+  const shareable = Math.max(0, fareCents - bookingFeeCents - taxCents);
   const driverCents = Math.round((shareable * (1 - option.commissionPct / 100)) / step) * step;
-  return { driverCents, platformCents: fareCents - driverCents };
+  return { driverCents, platformCents: fareCents - driverCents - taxCents, taxCents };
 }
 
 /** Options available in an area, in display order. */
@@ -90,7 +105,7 @@ async function createQuote({ pickup, dropoff, userId, nearestEtaFor }) {
     const pickupEtaS = nearestEtaFor(o.id, pickup);
     return {
       optionId: o.id, name: o.name, description: o.description, seats: o.seats, icon: o.icon,
-      fareCents: fare.totalCents, lines: fare.lines, bookingFeeCents: fare.bookingFeeCents,
+      fareCents: fare.totalCents, lines: fare.lines, bookingFeeCents: fare.bookingFeeCents, taxCents: fare.taxCents,
       pickupEtaS, available: pickupEtaS !== null,
     };
   });
@@ -114,9 +129,9 @@ function finalFare(ride, option, area) {
   const actualS = ride.startedAt ? (Date.now() - Date.parse(ride.startedAt)) / 1000 : 0;
   if (actualM > ride.route.distanceM * 1.3 && actualM - ride.route.distanceM > 2000) {
     const fare = fareFor(option, area, actualM, Math.max(actualS, ride.route.durationS));
-    return { totalCents: fare.totalCents, lines: fare.lines, repriced: true };
+    return { totalCents: fare.totalCents, lines: fare.lines, taxCents: fare.taxCents, repriced: true };
   }
-  return { totalCents: ride.fare.totalCents, lines: ride.fare.lines, repriced: false };
+  return { totalCents: ride.fare.totalCents, lines: ride.fare.lines, taxCents: ride.fare.taxCents || 0, repriced: false };
 }
 
-module.exports = { fareFor, priceFor, unitsFor, stepFor, splitEarnings, optionsFor, createQuote, finalFare, QUOTE_TTL_S };
+module.exports = { fareFor, priceFor, taxFor, unitsFor, stepFor, splitEarnings, optionsFor, createQuote, finalFare, QUOTE_TTL_S };

@@ -82,6 +82,8 @@ function seed() {
 // city or country gets its own currency and prices ahead of the wide pilot area.
 // Somalia and Somaliland price in US dollars, which is what riders pay there day to day.
 // Prices are starting points: change them per area in the dashboard data or here.
+// Tax: VAT in Djibouti (10%) and Ethiopia (15%); Somalia/Somaliland start at 0 until a rate
+// is confirmed. Change any rate in the dashboard (Service areas).
 
 const fares = (go, comfort, xl) => {
   const c = (n) => Math.round(n * 100);
@@ -94,15 +96,15 @@ const fares = (go, comfort, xl) => {
 
 //                 [base, per km, per min, minimum, booking fee, cancel fee]
 const COUNTRY_AREAS = [
-  { id: 'area_dj', name: 'Djibouti', center: { lat: 11.5890, lng: 43.1450 }, radiusKm: 120, currency: 'DJF',
+  { id: 'area_dj', name: 'Djibouti', center: { lat: 11.5890, lng: 43.1450 }, radiusKm: 120, currency: 'DJF', taxPct: 10, taxName: 'VAT',
     fares: fares([300, 100, 10, 500, 100, 300], [400, 130, 15, 700, 100, 400], [500, 160, 18, 900, 100, 500]) },
-  { id: 'area_et', name: 'Ethiopia', center: { lat: 9.1500, lng: 40.4900 }, radiusKm: 700, currency: 'ETB', roundToCents: 100,
+  { id: 'area_et', name: 'Ethiopia', center: { lat: 9.1500, lng: 40.4900 }, radiusKm: 700, currency: 'ETB', roundToCents: 100, taxPct: 15, taxName: 'VAT',
     fares: fares([70, 20, 2, 150, 15, 50], [90, 26, 3, 200, 15, 70], [120, 32, 3.5, 250, 15, 90]) },
-  { id: 'area_so_south', name: 'Somalia (Mogadishu)', center: { lat: 2.6000, lng: 45.6000 }, radiusKm: 300, currency: 'USD', roundToCents: 25,
+  { id: 'area_so_south', name: 'Somalia (Mogadishu)', center: { lat: 2.6000, lng: 45.6000 }, radiusKm: 300, currency: 'USD', roundToCents: 25, taxPct: 0, taxName: 'Tax',
     fares: fares([1, 0.4, 0.04, 2, 0.25, 1], [1.5, 0.55, 0.05, 3, 0.25, 1.5], [2, 0.7, 0.06, 4, 0.25, 2]) },
-  { id: 'area_so_puntland', name: 'Somalia (Bosaso, Garowe)', center: { lat: 9.6000, lng: 49.0000 }, radiusKm: 250, currency: 'USD', roundToCents: 25,
+  { id: 'area_so_puntland', name: 'Somalia (Bosaso, Garowe)', center: { lat: 9.6000, lng: 49.0000 }, radiusKm: 250, currency: 'USD', roundToCents: 25, taxPct: 0, taxName: 'Tax',
     fares: fares([1, 0.4, 0.04, 2, 0.25, 1], [1.5, 0.55, 0.05, 3, 0.25, 1.5], [2, 0.7, 0.06, 4, 0.25, 2]) },
-  { id: 'area_somaliland', name: 'Somaliland (Hargeisa, Berbera, Burao)', center: { lat: 9.8000, lng: 44.8000 }, radiusKm: 140, currency: 'USD', roundToCents: 25,
+  { id: 'area_somaliland', name: 'Somaliland (Hargeisa, Berbera, Burao)', center: { lat: 9.8000, lng: 44.8000 }, radiusKm: 140, currency: 'USD', roundToCents: 25, taxPct: 0, taxName: 'Tax',
     fares: fares([1, 0.4, 0.04, 2, 0.25, 1], [1.5, 0.55, 0.05, 3, 0.25, 1.5], [2, 0.7, 0.06, 4, 0.25, 2]) },
 ];
 

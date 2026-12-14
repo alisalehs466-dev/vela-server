@@ -506,7 +506,7 @@ DRAWERS.ride = async (id) => {
         <dt>Route</dt><dd>${km(r.route.distanceM)} · ${mins(r.route.durationS)} quoted (${esc(r.route.source)})${r.trackedDistanceM ? ` · ${km(r.trackedDistanceM)} driven` : ''}</dd>
         <dt>Quoted fare</dt><dd>${money(r.quotedFareCents, r.currency)}</dd>
         ${r.finalFare ? `<dt>Final fare</dt><dd>${money(r.finalFare.totalCents, r.currency)}${r.finalFare.repriced ? ' (re-priced: route much longer than quoted)' : ''}</dd>` : ''}
-        ${r.earnings ? `<dt>Driver earns</dt><dd>${money(r.earnings.driverCents, r.currency)} · platform ${money(r.earnings.platformCents, r.currency)}</dd>` : ''}
+        ${r.earnings ? `<dt>Driver earns</dt><dd>${money(r.earnings.driverCents, r.currency)} · platform ${money(r.earnings.platformCents, r.currency)}${r.earnings.taxCents ? ` · tax ${money(r.earnings.taxCents, r.currency)}` : ''}</dd>` : ''}
         <dt>Pickup PIN</dt><dd>${r.pinVerifiedAt ? `Verified ${when(r.pinVerifiedAt)}` : `Not verified${r.pinAttempts ? ` · ${r.pinAttempts} wrong attempts` : ''}`}</dd>
         ${r.cancel ? `<dt>Canceled</dt><dd>By ${esc(r.cancel.by)}${r.cancel.reason ? ` — ${esc(r.cancel.reason)}` : ''} · fee ${money(r.cancel.feeCents, r.currency)}</dd>` : ''}
         ${r.note ? `<dt>Rider note</dt><dd>${esc(r.note)}</dd>` : ''}
@@ -814,6 +814,7 @@ async function renderAreas(el) {
       { label: 'Area', html: (a) => `<b>${esc(a.name)}</b><div class="muted small">${a.center.lat.toFixed(4)}, ${a.center.lng.toFixed(4)}</div>` },
       { label: 'Radius', num: true, html: (a) => `${a.radiusKm} km` },
       { label: 'Busy-time pricing', num: true, html: (a) => `×${a.surgeMultiplier}` },
+      { label: 'Tax', num: true, html: (a) => (a.taxPct ? `${esc(a.taxName || 'Tax')} ${a.taxPct}%` : '—') },
       { label: 'Currency', html: (a) => esc(a.currency) },
       { label: 'Status', html: (a) => (a.active ? statusChip('active') : statusChip('deactivated')) },
     ], areas, { onRow: (a) => `data-act="openArea" data-id="${esc(a.id)}"` })}</div><div id="area-map" class="map short"></div></div>`;
@@ -829,7 +830,7 @@ async function renderAreas(el) {
 
 DRAWERS.area = async (id) => {
   const options = await rideOptions();
-  let a = { name: '', center: { lat: 37.7749, lng: -122.4194 }, radiusKm: 25, surgeMultiplier: 1, currency: 'USD', active: true, rideOptionIds: null };
+  let a = { name: '', center: { lat: 37.7749, lng: -122.4194 }, radiusKm: 25, surgeMultiplier: 1, taxPct: 0, taxName: 'Tax', currency: 'USD', active: true, rideOptionIds: null };
   if (id) a = (await api('GET', '/api/admin/areas')).areas.find((x) => x.id === id);
   const manage = can('areas.manage');
   return {
@@ -838,6 +839,8 @@ DRAWERS.area = async (id) => {
       <label>Name<input name="name" value="${esc(a.name)}" required ${manage ? '' : 'disabled'}></label>
       <div class="form-row three"><label>Center latitude<input name="lat" type="number" step="0.0001" value="${a.center.lat}" required></label><label>Center longitude<input name="lng" type="number" step="0.0001" value="${a.center.lng}" required></label><label>Radius (km)<input name="radiusKm" type="number" step="1" min="1" max="20040" value="${a.radiusKm}"></label></div>
       <div class="form-row"><label>Busy-time multiplier (1 = normal)<input name="surgeMultiplier" type="number" step="0.1" min="1" max="3" value="${a.surgeMultiplier}"></label><label>Currency<input name="currency" value="${esc(a.currency)}" maxlength="3"></label></div>
+      <div class="form-row"><label>Government tax rate (%, 0 = none)<input name="taxPct" type="number" step="0.5" min="0" max="30" value="${a.taxPct || 0}"></label><label>Tax name shown to riders<input name="taxName" value="${esc(a.taxName || 'Tax')}" maxlength="20"></label></div>
+      <p class="small muted">Tax is added on the trip fare and service fee, shown as its own line, and kept out of driver earnings and platform revenue.</p>
       <label>Ride options offered here</label>${options.map((o) => `<label class="check"><input type="checkbox" name="opt:${o.id}" ${!a.rideOptionIds || a.rideOptionIds.includes(o.id) ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}
       <label class="check"><input type="checkbox" name="active" ${a.active ? 'checked' : ''}> Accepting rides</label>
       ${manage ? `<button class="btn primary">${id ? 'Save' : 'Create area'}</button>` : ''}
@@ -847,7 +850,7 @@ DRAWERS.area = async (id) => {
 
 forms.saveArea = async (f, el) => {
   const ids = Object.keys(f).filter((k) => k.startsWith('opt:')).map((k) => k.slice(4));
-  const body = { name: f.name, center: { lat: Number(f.lat), lng: Number(f.lng) }, radiusKm: Number(f.radiusKm), surgeMultiplier: Number(f.surgeMultiplier), currency: f.currency, active: !!f.active, rideOptionIds: ids };
+  const body = { name: f.name, center: { lat: Number(f.lat), lng: Number(f.lng) }, radiusKm: Number(f.radiusKm), surgeMultiplier: Number(f.surgeMultiplier), taxPct: Number(f.taxPct), taxName: f.taxName, currency: f.currency, active: !!f.active, rideOptionIds: ids };
   try {
     const id = el.dataset.id;
     await (id ? api('PATCH', `/api/admin/areas/${id}`, body) : api('POST', '/api/admin/areas', body));
@@ -879,7 +882,7 @@ async function renderPricing(el) {
       { label: 'Per km', num: true, html: (o) => money(o.perKmCents) },
       { label: 'Per min', num: true, html: (o) => money(o.perMinCents) },
       { label: 'Minimum', num: true, html: (o) => money(o.minimumFareCents) },
-      { label: 'Booking fee', num: true, html: (o) => money(o.bookingFeeCents) },
+      { label: 'Service fee', num: true, html: (o) => money(o.bookingFeeCents) },
       { label: 'Cancel fee', num: true, html: (o) => money(o.cancelFeeCents) },
       { label: 'Commission', num: true, html: (o) => `${o.commissionPct}%` },
       { label: '8 km / 20 min', num: true, html: (o) => money(example(o)) },
@@ -898,7 +901,7 @@ DRAWERS.option = async (id) => {
       <div class="form-row"><label>Name<input name="name" value="${esc(o.name)}" required></label><label>Description<input name="description" value="${esc(o.description)}"></label></div>
       <div class="form-row three"><label>Seats shown to riders<input name="seats" type="number" value="${o.seats}"></label><label>Vehicle min. seats<input name="minSeats" type="number" value="${o.minSeats}"></label><label>Vehicle min. year<input name="minVehicleYear" type="number" value="${o.minVehicleYear}"></label></div>
       <div class="form-row three">${dollars('baseFareCents', 'Base fare')}${dollars('perKmCents', 'Per km')}${dollars('perMinCents', 'Per minute')}</div>
-      <div class="form-row three">${dollars('minimumFareCents', 'Minimum fare')}${dollars('bookingFeeCents', 'Booking fee')}${dollars('cancelFeeCents', 'Cancellation / no-show fee')}</div>
+      <div class="form-row three">${dollars('minimumFareCents', 'Minimum fare')}${dollars('bookingFeeCents', 'Service fee (to Vela)')}${dollars('cancelFeeCents', 'Cancellation / no-show fee')}</div>
       <div class="form-row three"><label>Commission (%)<input name="commissionPct" type="number" step="0.5" value="${o.commissionPct}"></label><label>App icon (SF Symbol)<input name="icon" value="${esc(o.icon)}"></label><label>Sort order<input name="sort" type="number" value="${o.sort}"></label></div>
       <label class="check"><input type="checkbox" name="active" ${o.active ? 'checked' : ''}> Available to riders</label>
       ${manage ? `<button class="btn primary">${id ? 'Save pricing' : 'Create option'}</button><p class="small muted">Price changes apply to new quotes. Rides already requested keep their upfront price.</p>` : ''}
@@ -1026,7 +1029,7 @@ async function renderReports(el) {
   const sum = (k) => rows.reduce((s, x) => s + x[k], 0);
   const tile = (label, value) => `<div class="card kpi"><div class="label">${label}</div><div class="value">${value}</div></div>`;
   el.innerHTML = `${toolbar({ tabKey: 'days', tabs: [['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['90', '90 days']], buttons: '<button class="btn" data-act="exportCsv">Export CSV</button>' })}
-    <div class="grid kpis">${tile('Completed trips', sum('completed'))}${tile('Gross bookings', money(sum('grossCents')))}${tile('Platform revenue', money(sum('platformCents')))}${tile('Driver earnings', money(sum('driverCents')))}${tile('Refunds', money(sum('refundsCents')))}${tile('Avg. driver rating', r.ratings.driverAvg ? `★ ${r.ratings.driverAvg}` : '—')}</div>
+    <div class="grid kpis">${tile('Completed trips', sum('completed'))}${tile('Gross bookings', money(sum('grossCents')))}${tile('Platform revenue', money(sum('platformCents')))}${tile('Tax collected', money(sum('taxCents')))}${tile('Driver earnings', money(sum('driverCents')))}${tile('Refunds', money(sum('refundsCents')))}${tile('Avg. driver rating', r.ratings.driverAvg ? `★ ${r.ratings.driverAvg}` : '—')}</div>
     <div class="card section"><h2>Completed trips per day</h2><div class="viz-root" id="chart"></div></div>
     <div class="section">${table([
       { label: 'Date', html: (x) => esc(x.date) },
@@ -1036,6 +1039,7 @@ async function renderReports(el) {
       { label: 'No drivers', num: true, html: (x) => x.noDrivers },
       { label: 'Gross', num: true, html: (x) => money(x.grossCents) },
       { label: 'Platform', num: true, html: (x) => money(x.platformCents) },
+      { label: 'Tax', num: true, html: (x) => money(x.taxCents || 0) },
       { label: 'Drivers', num: true, html: (x) => money(x.driverCents) },
       { label: 'Refunds', num: true, html: (x) => money(x.refundsCents) },
       { label: 'Unpaid', num: true, html: (x) => money(x.failedPaymentsCents) },

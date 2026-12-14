@@ -742,6 +742,8 @@ function areaFields(b, partial) {
   if (b.radiusKm !== undefined) { out.radiusKm = Number(b.radiusKm); if (!(out.radiusKm > 0 && out.radiusKm <= 20040)) throw new HttpError(422, 'Radius must be 1–20,040 km (20,040 km covers the whole world).'); }
   if (b.surgeMultiplier !== undefined) { out.surgeMultiplier = Number(b.surgeMultiplier); if (!(out.surgeMultiplier >= 1 && out.surgeMultiplier <= 3)) throw new HttpError(422, 'Busy-time multiplier must be between 1 and 3.'); }
   if (b.currency !== undefined) out.currency = clean(b.currency, 3).toUpperCase();
+  if (b.taxPct !== undefined) { out.taxPct = Number(b.taxPct); if (!(out.taxPct >= 0 && out.taxPct <= 30)) throw new HttpError(422, 'Tax rate must be 0–30%.'); }
+  if (b.taxName !== undefined) out.taxName = clean(b.taxName, 20) || 'Tax';
   if (b.active !== undefined) out.active = !!b.active;
   if (Array.isArray(b.rideOptionIds)) out.rideOptionIds = b.rideOptionIds;
   if (!partial && (!out.name || !out.center || !out.radiusKm)) throw new HttpError(422, 'Name, center and radius are required.');
@@ -752,7 +754,7 @@ route('GET', '/api/admin/areas', async (ctx) => { staff(ctx, 'areas.view'); retu
 
 route('POST', '/api/admin/areas', async (ctx) => {
   staff(ctx, 'areas.manage');
-  const a = db.insert('serviceAreas', { id: db.id('area'), currency: 'USD', surgeMultiplier: 1, active: true, rideOptionIds: null, ...areaFields(ctx.body, false), createdAt: db.now() });
+  const a = db.insert('serviceAreas', { id: db.id('area'), currency: 'USD', surgeMultiplier: 1, taxPct: 0, taxName: 'Tax', active: true, rideOptionIds: null, ...areaFields(ctx.body, false), createdAt: db.now() });
   audit(ctx, 'area.create', 'area', a.id, { name: a.name });
   return { area: a };
 });
@@ -973,6 +975,7 @@ route('GET', '/api/admin/reports', async (ctx) => {
       grossCents: charged.reduce((s, r) => s + r.finalFare.totalCents, 0),
       driverCents: charged.reduce((s, r) => s + r.earnings.driverCents, 0),
       platformCents: charged.reduce((s, r) => s + r.earnings.platformCents, 0),
+      taxCents: charged.reduce((s, r) => s + (r.earnings.taxCents || 0), 0),
       refundsCents: refunds.reduce((s, t) => s + t.amountCents, 0),
       failedPaymentsCents: inDay.filter((r) => r.payment.status === 'failed').reduce((s, r) => s + r.payment.dueCents, 0),
     });
