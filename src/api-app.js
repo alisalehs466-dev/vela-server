@@ -350,12 +350,22 @@ const methodView = (m) => ({ id: m.id, type: m.type || 'card', brand: m.brand, l
 
 route('GET', '/api/payment-methods', async ({ user }) => {
   need(user, 'rider');
-  return { methods: db.filter('paymentMethods', (m) => m.userId === user.id).map(methodView), provider: payments.PROVIDER };
+  let mine = db.filter('paymentMethods', (m) => m.userId === user.id && payments.allows(m.type));
+  if (payments.CASH_ONLY && !mine.length) {
+    // Cash only: every rider can pay cash, so they never have to add a method before booking.
+    db.insert('paymentMethods', { id: db.id('pm'), ...payments.linkWallet({ type: 'cash' }), userId: user.id, isDefault: true, createdAt: db.now() });
+    mine = db.filter('paymentMethods', (m) => m.userId === user.id && payments.allows(m.type));
+  }
+  // A default that's no longer allowed (e.g. a sandbox card) is hidden, so the first allowed one stands in.
+  const methods = mine.map(methodView);
+  if (methods.length && !methods.some((m) => m.isDefault)) methods[0].isDefault = true;
+  return { methods, provider: payments.PROVIDER, allowedTypes: payments.ALLOWED_TYPES };
 });
 
 route('POST', '/api/payment-methods', async ({ user, body }) => {
   need(user, 'rider');
   const type = body.type || 'card';
+  if (!payments.allows(type)) throw new HttpError(422, 'Vela takes cash only for now.');
   const mine = db.filter('paymentMethods', (m) => m.userId === user.id);
   if (mine.length >= 8) throw new HttpError(422, 'You can save up to 8 payment methods.');
   let fields;

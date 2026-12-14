@@ -21,6 +21,17 @@ if (PROVIDER !== 'sandbox') {
   throw new Error(`PAYMENTS_PROVIDER=${PROVIDER} is not implemented. See src/payments.js.`);
 }
 
+// Which payment types riders may use (PAYMENT_METHODS, comma separated: card,apple_pay,paypal,cash).
+// Production defaults to cash only: the sandbox moves no money, so a sandbox card on a real trip
+// would leave the driver unpaid. Turn the others back on once a real processor is connected.
+const ALL_TYPES = ['card', 'apple_pay', 'paypal', 'cash'];
+const ALLOWED_TYPES = (process.env.PAYMENT_METHODS || (process.env.NODE_ENV === 'production' ? 'cash' : ALL_TYPES.join(',')))
+  .split(',').map((t) => t.trim()).filter((t) => ALL_TYPES.includes(t));
+if (!ALLOWED_TYPES.length) throw new Error('PAYMENT_METHODS must list at least one of: card, apple_pay, paypal, cash.');
+const allows = (type) => ALLOWED_TYPES.includes(type || 'card');
+/** True when riders can only pay cash, so nothing can be charged after a trip. */
+const CASH_ONLY = ALLOWED_TYPES.every((t) => t === 'cash');
+
 function luhn(num) {
   let sum = 0;
   let dbl = false;
@@ -165,4 +176,4 @@ function refund({ captureTx, amountCents, reason, key, adminId }) {
     parentId: captureTx.id, idempotencyKey: key });
 }
 
-module.exports = { PROVIDER, label, linkWallet, tokenizeCard, authorize, capture, voidHold, charge, refund };
+module.exports = { PROVIDER, ALLOWED_TYPES, CASH_ONLY, allows, label, linkWallet, tokenizeCard, authorize, capture, voidHold, charge, refund };

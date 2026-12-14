@@ -6,7 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node test/platform.test.js",
+    "test": "node test/platform.test.js && node test/cash-only.test.js",
     "mfa-code": "node scripts/mfa-code.js",
     "reset": "rm -rf data STAFF-LOGINS.txt && node src/server.js"
   },

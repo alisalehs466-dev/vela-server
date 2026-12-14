@@ -4,7 +4,7 @@
 const token = location.pathname.split('/').pop();
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const map = L.map('map').setView([37.7749, -122.4194], 13);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(map);
+L.tileLayer(VELA_TILES.url, VELA_TILES.options).addTo(map);
 const layer = L.layerGroup().addTo(map);
 const icon = (color, cls) => L.divIcon({ className: '', html: `<div class="${cls}" style="background:${color}"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
 let fitted = false;

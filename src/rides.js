@@ -99,6 +99,8 @@ function pendingOfferForDriver(userId) {
 }
 
 function outstandingBalance(userId) {
+  // Cash only: there is no card to pay a balance with, so balances never block a rider.
+  if (payments.CASH_ONLY) return 0;
   return db.filter('rides', (r) => r.riderId === userId && r.payment && r.payment.status === 'failed')
     .reduce((sum, r) => sum + r.payment.dueCents, 0);
 }
@@ -169,6 +171,7 @@ function requestRide(user, { quoteId, optionId, paymentMethodId, note, clientKey
   if (!quoted || !option || !option.active) throw new RideError('That ride option isn’t available.', 422);
   const method = db.find('paymentMethods', (m) => m.id === paymentMethodId && m.userId === user.id);
   if (!method) throw new RideError('Add a payment method first.', 402);
+  if (!payments.allows(method.type)) throw new RideError('Vela takes cash only for now. Choose Cash to request your ride.', 402);
 
   const rideId = db.id('ride');
   const isCash = method.type === 'cash';
@@ -535,6 +538,16 @@ function payOutstanding(user, rideId, paymentMethodId) {
 function chargeCancelFee(ride, reason) {
   const option = optionOf(ride);
   const fee = pricing.priceFor(option, areaOf(ride)).cancelFeeCents;
+  if (ride.payment.type === 'cash' && payments.CASH_ONLY) {
+    // Cash only: there's no way to collect from the rider, so the rider owes nothing and
+    // Vela still pays the driver their share of the fee (platformCents goes negative).
+    ride.payment = { ...ride.payment, status: 'waived', dueCents: 0, paidCents: 0 };
+    ride.flags = [...new Set([...ride.flags, 'fee_waived'])];
+    ride.finalFare = { totalCents: 0, lines: [{ label: `${reason} (waived)`, cents: 0 }], repriced: false };
+    ride.earnings = { driverCents: Math.round(fee * (1 - option.commissionPct / 100)), payoutId: null };
+    ride.earnings.platformCents = -ride.earnings.driverCents;
+    return;
+  }
   if (ride.payment.type === 'cash') {
     // Nothing to charge on a cash ride: the fee becomes a balance the rider pays by card or wallet.
     ride.payment = { ...ride.payment, status: 'failed', failureReason: `${reason} on a cash ride. Please pay it with a card, Apple Pay or PayPal.`, dueCents: fee, paidCents: 0 };
@@ -575,7 +588,7 @@ function riderCancel(user, rideId, reason) {
   const pending = ride.offers.find((o) => o.status === 'pending');
   if (pending) { pending.status = 'withdrawn'; }
   if (fee > 0) chargeCancelFee(ride, 'Cancellation fee'); else releaseHold(ride);
-  ride.cancel = { by: 'rider', reason: (reason || '').slice(0, 200) || null, feeCents: fee, at: db.now() };
+  ride.cancel = { by: 'rider', reason: (reason || '').slice(0, 200) || null, feeCents: ride.payment.status === 'waived' ? 0 : fee, at: db.now() };
   touch(ride, 'canceled', 'rider');
   if (ride.driverId) notify(ride.driverId, { title: 'Ride canceled', body: fee ? `The rider canceled. You’ll receive ${fmt(ride.earnings.driverCents, ride.currency)}.` : 'The rider canceled this ride.', rideId: ride.id });
   if (pending) bump(pending.driverId);

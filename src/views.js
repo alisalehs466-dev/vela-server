@@ -5,6 +5,7 @@
 const db = require('./db');
 const rides = require('./rides');
 const pricing = require('./pricing');
+const payments = require('./payments');
 
 const photoUrl = (u) => (u && u.photoKey ? `/photos/${u.photoKey}.jpg` : null);
 
@@ -95,7 +96,8 @@ function riderRide(ride) {
     ...base(ride),
     ...liveDriver(ride),
     pin: ['searching', 'accepted', 'arrived'].includes(ride.status) ? ride.pin : null,
-    cancelFeeCents: rides.cancelFeeFor(ride),
+    // Cash only: late-cancel fees on cash rides are waived for the rider (see chargeCancelFee).
+    cancelFeeCents: payments.CASH_ONLY && ride.payment.type === 'cash' && rides.cancelFeeFor(ride) !== null ? 0 : rides.cancelFeeFor(ride),
     payment: { status: ride.payment.status, methodLabel: ride.payment.methodLabel, dueCents: ride.payment.dueCents || 0, failureReason: ride.payment.failureReason || null },
     refundedCents: ride.refundedCents || 0,
     ratingGiven: ride.ratings.byRider,

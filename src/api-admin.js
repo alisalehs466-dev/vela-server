@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const db = require('./db');
+const backup = require('./backup');
 const auth = require('./auth');
 const geo = require('./geo');
 const payments = require('./payments');
@@ -154,7 +155,7 @@ function staffView(u) {
   return {
     id: u.id, name: u.name, email: u.email, adminRole: u.adminRole, roleLabel: (ROLES[u.adminRole] || {}).label,
     status: u.status, mfaEnabled: !!u.mfaEnabled, lastLoginAt: u.lastLoginAt || null, createdAt: u.createdAt,
-    permissions: perms.includes('*') ? [...all, 'staff.manage', 'audit.view', 'records.delete'] : perms,
+    permissions: perms.includes('*') ? [...all, 'staff.manage', 'audit.view', 'records.delete', 'backups.manage'] : perms,
   };
 }
 
@@ -824,6 +825,22 @@ route('DELETE', '/api/admin/ride-options/:id', async (ctx) => {
   db.save();
   audit(ctx, 'ride_option.delete', 'ride_option', o.id, { name: o.name });
   return { ok: true };
+});
+
+// ---- backups --------------------------------------------------------------
+
+route('GET', '/api/admin/backups', async (ctx) => {
+  staff(ctx, 'backups.manage');
+  return { daily: backup.list() };
+});
+
+route('GET', '/api/admin/backups/download', async (ctx) => {
+  staff(ctx, 'backups.manage');
+  audit(ctx, 'backup.download', 'backup', null, {});
+  const day = new Date().toISOString().slice(0, 10);
+  ctx.res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="vela-backup-${day}.tar.gz"`, 'Cache-Control': 'no-store' });
+  await backup.streamFull(ctx.res);
+  return undefined;
 });
 
 // ---- payments & payouts -------------------------------------------------

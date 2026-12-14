@@ -32,6 +32,7 @@ if (process.env.VELA_ADMIN_TOTP_SECRET) {
 
 const H = require('./http');
 const rides = require('./rides');
+const backup = require('./backup');
 require('./api-app');
 require('./api-admin');
 const { pushEnabled } = require('./notify');
@@ -60,12 +61,27 @@ if (created && process.env.NODE_ENV !== 'test') {
 
 H.route('GET', '/api/health', async () => ({ ok: true, time: db.now(), push: pushEnabled }));
 
+// Map tiles for the dashboard and the trip-share page. CARTO's free basemaps are fine for
+// testing; for production traffic set MAP_TILE_URL to a provider you have a plan with
+// (MapTiler, Stadia, Mapbox…), key included. See DEPLOY.md, "Maps".
+const TILES = {
+  url: process.env.MAP_TILE_URL || 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+  options: {
+    subdomains: process.env.MAP_TILE_SUBDOMAINS || 'abcd',
+    maxZoom: 19,
+    attribution: process.env.MAP_TILE_ATTRIBUTION || '&copy; OpenStreetMap contributors &copy; CARTO',
+  },
+};
+// The tile host, for the Content-Security-Policy ("{s}.example.com" becomes "*.example.com").
+const TILE_HOST = (/^https:\/\/([^/]+)/.exec(TILES.url) || [, ''])[1].replace(/\{s\}/g, '*');
+const MAP_CONFIG_JS = `window.VELA_TILES = ${JSON.stringify(TILES)};\n`;
+
 const TYPES = { '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com; style-src 'self' 'unsafe-inline'; connect-src 'self'",
+  'Content-Security-Policy': `default-src 'self'; img-src 'self' data: blob:${TILE_HOST ? ` https://${TILE_HOST}` : ''}; style-src 'self' 'unsafe-inline'; connect-src 'self'`,
   // Production is always served over HTTPS: tell browsers never to use plain HTTP for it.
   ...(process.env.NODE_ENV === 'production' ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}),
 };
@@ -124,6 +140,11 @@ const server = http.createServer((req, res) => {
     if (!db.find('users', (u) => u.photoKey === photo[1])) { res.writeHead(404); res.end('Not found'); return; }
     return serveFile(res, path.join(db.DATA_DIR, 'uploads', `${photo[1]}.jpg`), 'public, max-age=86400');
   }
+  if (url.pathname === '/map-config.js') {
+    res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache', ...SECURITY_HEADERS });
+    res.end(MAP_CONFIG_JS);
+    return;
+  }
   if (/^\/t\/[\w-]+$/.test(url.pathname)) return serveFile(res, path.join(PUBLIC_DIR, 'track.html'));
   // Public company website, and the staff dashboard at /admin.
   const PAGES = { '/': 'site/index.html', '/privacy': 'site/privacy.html', '/terms': 'site/terms.html', '/admin': 'index.html' };
@@ -143,10 +164,16 @@ const timer = setInterval(() => {
   try { rides.tick(); } catch (err) { console.error('tick', err); }
 }, 1000);
 
+// Daily database snapshot (see backup.js); checked hourly so a restart never skips a day.
+const runBackup = () => { try { backup.daily(); } catch (err) { console.error('backup', err); } };
+runBackup();
+const backupTimer = setInterval(runBackup, 60 * 60_000);
+
 server.listen(PORT, () => console.log(`Vela backend on http://localhost:${PORT}`));
 
 function shutdown() {
   clearInterval(timer);
+  clearInterval(backupTimer);
   db.saveNow();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1000).unref();

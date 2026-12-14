@@ -366,7 +366,7 @@ async function renderLive(el) {
       <div class="card section"><h2>Needs attention</h2><div id="live-attn"></div></div></div>
     </div>`;
   state.map = L.map('map', { zoomControl: true }).setView([37.7749, -122.4194], 12);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(state.map);
+  L.tileLayer(VELA_TILES.url, VELA_TILES.options).addTo(state.map);
   state.layers = L.layerGroup().addTo(state.map);
   state.fitted = false;
   await updateLive();
@@ -818,7 +818,7 @@ async function renderAreas(el) {
       { label: 'Status', html: (a) => (a.active ? statusChip('active') : statusChip('deactivated')) },
     ], areas, { onRow: (a) => `data-act="openArea" data-id="${esc(a.id)}"` })}</div><div id="area-map" class="map short"></div></div>`;
   const map = L.map('area-map').setView([37.7749, -122.4194], 9);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(map);
+  L.tileLayer(VELA_TILES.url, VELA_TILES.options).addTo(map);
   const b = [];
   for (const a of areas) {
     const c = L.circle([a.center.lat, a.center.lng], { radius: a.radiusKm * 1000, color: a.active ? '#2a78d6' : '#999', weight: 2, fillOpacity: 0.06 }).bindTooltip(a.name).addTo(map);
@@ -1107,6 +1107,7 @@ async function renderStaff(el) {
   el.innerHTML = `<div class="card" style="margin-bottom:16px"><h2>Security</h2>
       <label class="check"><input type="checkbox" data-act="toggleMfa" ${settings.requireMfa ? 'checked' : ''}> Require a 6-digit code from an authenticator app when staff sign in</label>
       ${settings.requireMfa ? '' : '<p class="small" style="color:var(--warn)">Off: anyone with a staff password can sign in. Turn this on before launch.</p>'}</div>`
+    + (can('backups.manage') ? await backupCard() : '')
     + toolbar({ buttons: '<button class="btn primary" data-act="newRecord" data-kind="staff">Add staff member</button>' })
     + table([
       { label: 'Name', html: (s) => `<b>${esc(s.name)}</b><div class="muted small">${esc(s.email)}</div>` },
@@ -1132,6 +1133,27 @@ DRAWERS.staff = async (id) => {
       ${self ? '<p class="muted section">You can’t change your own role or status.</p>' : `<form data-form="editStaff" data-id="${s.id}" class="section"><div class="form-row"><label>Role<select name="adminRole">${roleOptions(s.adminRole)}</select></label><label>Status<select name="status">${['active', 'suspended', 'deactivated'].map((x) => `<option ${x === s.status ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div><button class="btn primary small">Save</button></form>`}
       <div class="actions"><button class="btn" data-act="staffReset" data-id="${s.id}" data-what="resetMfa">Reset MFA</button><button class="btn" data-act="staffReset" data-id="${s.id}" data-what="resetPassword">Reset password</button></div>`,
   };
+};
+
+async function backupCard() {
+  const { daily } = await api('GET', '/api/admin/backups');
+  const last = daily[0];
+  return `<div class="card" style="margin-bottom:16px"><h2>Backups</h2>
+      <p class="small">The server saves a copy of the database every day and keeps the last 14 days${last ? ` (latest: ${esc(last.name)})` : ''}. These copies are on the same disk as the data, so also download a full backup (database and driver documents) at least once a week and keep it somewhere safe.</p>
+      <button class="btn" data-act="downloadBackup">Download full backup</button></div>`;
+}
+
+actions.downloadBackup = async (_, el) => {
+  el.disabled = true;
+  try {
+    const res = await api('GET', '/api/admin/backups/download', null, { raw: true });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await res.blob());
+    a.download = `vela-backup-${new Date().toISOString().slice(0, 10)}.tar.gz`;
+    a.click();
+    toast('Backup downloaded.');
+  } catch (e) { toast(e.message, true); }
+  el.disabled = false;
 };
 
 actions.toggleMfa = async (_, el) => {
